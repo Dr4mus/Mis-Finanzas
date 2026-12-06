@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['screens.js'] = '10.4.0';
+(window.__V = window.__V || {})['screens.js'] = '10.5.0';
 /* Mis finanzas — pantallas. */
 let repYm = today().slice(0, 7);
 const bar = (pct, col) => `<div class="bar"><div style="width:${Math.max(0, Math.min(100, pct))}%;background:${col}"></div></div>`;
@@ -49,8 +49,9 @@ function histRow(x, gone) {
   if (x.cu && x.cu != 'DOP' && (x.t == 'i' || x.t == 'e')) sub.push(money(x.a, x.cu));
   if (x.n) sub.push(esc(x.n));
   if ((x.tags || []).length) sub.push(x.tags.map(t => '#' + esc(t)).join(' '));
+  const badges = (x.photo ? ' <i class="icon-receipt mut" title="Tiene recibo"></i>' : '') + ((x.cmt || []).length ? ` <i class="icon-message-square mut" title="${x.cmt.length} comentario(s)"></i>` : '');
   return `<div class="row${gone ? ' gone' : ' tap'}"${gone ? '' : ` onclick="${open}"`}>${circ(x.c || x.t, ic)}
-<div><b>${ti}${x.rev && !gone ? '<span class="revtag">revisar</span>' : ''}</b><small>${sub.join(' · ')}${gone ? ' · borrado' : ''}</small></div>
+<div><b>${ti}${badges}${x.rev && !gone ? '<span class="revtag">revisar</span>' : ''}</b><small>${sub.join(' · ')}${gone ? ' · borrado' : ''}</small></div>
 <b class="${cls} num">${amt}</b>${gone ? `<button onclick="restoreTx('${x.id}')">Restaurar</button>` : ''}</div>`;
 }
 
@@ -213,26 +214,47 @@ ${body}
 }
 
 // ============ Reportes ============
-let repTab = 'res';
+let repTab = 'res', repYr = +today().slice(0, 4);
 function renderRep(app) {
   const ym = repYm, st = monthStats(ym), pv = monthStats(addMonths(ym, -1));
   const d = (a, b, goodUp) => { const p = pctChange(a, b); if (p == null) return ''; const good = goodUp ? p >= 0 : p <= 0; return `<span class="delta ${good ? 'in' : 'out'}">${p > 0 ? '▲' : p < 0 ? '▼' : '='} ${Math.abs(p)}% vs mes anterior</span>`; };
   const E = txs.filter(x => x.t == 'e' && x.d.slice(0, 7) == ym), ec = Object.entries(grp(E, 'c')).sort((x, y) => y[1] - x[1]);
-  const a = fl(), tabs = [['res', 'Resumen'], ['cat', 'Categorías'], ['per', 'Personas'], ['nw', 'Patrimonio'], ['exp', 'Explorar']];
+  const a = fl(), tabs = [['res', 'Resumen'], ['cat', 'Categorías'], ['hab', 'Hábitos'], ['anu', 'Anual'], ['per', 'Personas'], ['nw', 'Patrimonio'], ['exp', 'Explorar']];
   let body = '';
   if (repTab == 'res') body = `<div class="kp"><div><small>Ingresos</small><b class="in">${money(st.inc)}</b>${d(st.inc, pv.inc, true)}</div><div><small>Egresos</small><b class="out">${money(st.exp)}</b>${d(st.exp, pv.exp, false)}</div>
 <div><small>Ahorro del mes</small><b class="${st.net < 0 ? 'out' : ''}">${money(st.net)}</b></div><div><small>Tasa de ahorro</small><b>${st.rate == null ? '—' : st.rate + '%'}</b><span class="delta mut">${pv.rate == null ? '' : 'antes ' + pv.rate + '%'}</span></div></div>
 <div class="card"><h2>Ingresos, egresos y ahorro (12 meses)</h2><canvas id="c-trend"></canvas></div>
 <div class="card"><h2>Este mes vs el anterior</h2><canvas id="c-cmp"></canvas></div>`;
-  else if (repTab == 'cat') body = `<div class="card"><h2>Egresos por categoría</h2>${ec.length ? `<canvas id="c-pie"></canvas><div id="catlist"></div>` : '<p class="empty">Sin egresos este mes.</p>'}</div>${compareTable(ym)}`;
-  else if (repTab == 'per') body = `${mineYoursOursCard(ym)}<div class="card"><h2>Por persona y categoría</h2><canvas id="c-person"></canvas></div>`;
+  else if (repTab == 'cat') body = `<div class="card"><h2>Egresos por categoría</h2><p class="mini" style="margin:0 0 6px">Toca una parte de la gráfica o una categoría para ver sus movimientos.</p>${ec.length ? `<canvas id="c-pie"></canvas><div id="catlist"></div>` : '<p class="empty">Sin egresos este mes.</p>'}</div>${compareTable(ym)}`;
+  else if (repTab == 'hab') {
+    const antMax = cfg.antMax || 500, ant = E.filter(x => x.v > 0 && x.v <= antMax), antSum = ant.reduce((s, x) => s + x.v, 0);
+    const antByCat = Object.entries(grp(ant, 'c')).sort((x, y) => y[1] - x[1]).slice(0, 5);
+    const places = {}; E.forEach(x => { const k = (x.sub || x.n || '').trim(); if (!k) return; const kl = k.toLowerCase(); if (!places[kl]) places[kl] = { name: k, v: 0, n: 0 }; places[kl].v += x.v; places[kl].n++; });
+    const topPlaces = Object.values(places).sort((a, b) => b.v - a.v).slice(0, 8);
+    body = `<div class="card"><h2><i class="icon-coffee"></i> Gastos hormiga</h2>
+<p class="mini" style="margin:0 0 8px">Gastos pequeños de hasta <b>${money(antMax)}</b> en ${ymLabel(ym)}.</p>
+<div class="kp" style="margin-bottom:8px"><div><small>Total hormiga</small><b class="out">${money(antSum)}</b><span class="delta mut">${st.exp ? Math.round(antSum / st.exp * 100) + '% de tus egresos' : ''}</span></div><div><small>Cantidad</small><b>${ant.length}</b><span class="delta mut">en el mes</span></div></div>
+<div class="add" style="margin-bottom:8px"><input id="ant-max" type="number" inputmode="decimal" min="1" step="1" value="${antMax}" style="max-width:130px" aria-label="Tope gasto hormiga"><button onclick="const v=+($('ant-max').value);if(v>0){const c=deep(cfg);c.antMax=v;saveCfg(c);toast('Tope actualizado',{kind:'ok'})}">Cambiar tope</button></div>
+${antByCat.length ? antByCat.map(([c, v]) => `<div class="row tap" data-c="${esc(c)}" onclick="F={c:this.dataset.c,t:'e',f:'${ym}-01',u:'${monthEnd(ym)}',open:true};go('hist')">${circ(c, icoFor(c, 'e'))}<div><b>${esc(c)}</b><small>${ant.filter(x => x.c == c).length} gastos</small></div><b class="num out">${money(v)}</b></div>`).join('') : '<p class="mini" style="margin:0">Sin gastos hormiga este mes.</p>'}</div>
+<div class="card"><h2><i class="icon-calendar-days"></i> Gasto por día de la semana</h2>${E.length ? '<canvas id="c-dow"></canvas>' : '<p class="empty">Sin egresos este mes.</p>'}</div>
+<div class="card"><h2><i class="icon-map-pin"></i> Por lugar o comercio</h2>${topPlaces.length ? topPlaces.map(p => `<div class="row tap" data-q="${esc(p.name)}" onclick="F={q:this.dataset.q,t:'e',f:'${ym}-01',u:'${monthEnd(ym)}',open:true};go('hist')">${circ(p.name, 'map-pin')}<div><b>${esc(p.name)}</b><small>${p.n} ${p.n == 1 ? 'vez' : 'veces'}</small></div><b class="num out">${money(p.v)}</b></div>`).join('') : '<p class="mini" style="margin:0">Anota el detalle (ej. “Supermercado”, “Uber”) para ver tus lugares frecuentes.</p>'}</div>`;
+  } else if (repTab == 'anu') {
+    const yr = String(repYr), yms = [...Array(12)].map((_, i) => `${yr}-${String(i + 1).padStart(2, '0')}`), ms = yms.map(m => ({ m, ...monthStats(m) }));
+    const yInc = ms.reduce((s, x) => s + x.inc, 0), yExp = ms.reduce((s, x) => s + x.exp, 0), yNet = yInc - yExp, yRate = yInc > 0 ? Math.round(yNet / yInc * 100) : null;
+    const yE = txs.filter(x => x.t == 'e' && x.d.startsWith(yr + '-')), yCats = Object.entries(grp(yE, 'c')).sort((x, y) => y[1] - x[1]).slice(0, 6);
+    body = `<div class="mnav"><button class="iconbtn" onclick="repYr--;render()" aria-label="Año anterior"><i class="icon-chevron-left"></i></button><b>Año ${yr}</b><button class="iconbtn" onclick="repYr++;render()" aria-label="Año siguiente"><i class="icon-chevron-right"></i></button></div>
+<div class="kp"><div><small>Ingresos ${yr}</small><b class="in">${money(yInc)}</b></div><div><small>Egresos ${yr}</small><b class="out">${money(yExp)}</b></div><div><small>Ahorro ${yr}</small><b class="${yNet < 0 ? 'out' : ''}">${money(yNet)}</b></div><div><small>Tasa anual</small><b>${yRate == null ? '—' : yRate + '%'}</b></div></div>
+<div class="card"><h2>Mes a mes (${yr})</h2><canvas id="c-yr"></canvas>
+<div style="margin-top:8px">${ms.filter(x => x.inc || x.exp).map((x, i) => `<div class="row tap" onclick="repYm='${x.m}';repTab='res';render()"><div><b>${MES3[+x.m.slice(5, 7) - 1]} ${yr}</b><small>Ing: ${money(x.inc)} · Egr: ${money(x.exp)}</small></div><b class="num ${x.net < 0 ? 'out' : 'in'}">${x.net >= 0 ? '+' : ''}${money(x.net)}</b></div>`).join('') || '<p class="empty">Sin movimientos en este año.</p>'}</div></div>
+<div class="card"><h2>Top categorías de ${yr}</h2>${yCats.length ? yCats.map(([c, v]) => `<div class="row tap" data-c="${esc(c)}" onclick="F={c:this.dataset.c,t:'e',f:'${yr}-01-01',u:'${yr}-12-31',open:true};go('hist')">${circ(c, icoFor(c, 'e'))}<div><b>${esc(c)}</b><small>${yExp ? Math.round(v / yExp * 100) + '% del año' : ''}</small></div><b class="num out">${money(v)}</b></div>`).join('') : '<p class="mini" style="margin:0">Sin egresos en este año.</p>'}</div>`;
+  } else if (repTab == 'per') body = `${freeMoneyCard(ym)}${mineYoursOursCard(ym)}<div class="card"><h2>Ingresos vs egresos por persona</h2><canvas id="c-pinout"></canvas></div><div class="card"><h2>Por persona y categoría</h2><p class="mini" style="margin:0 0 6px">Toca una barra para ver esos movimientos.</p><canvas id="c-person"></canvas></div>${householdActivityCard()}`;
   else if (repTab == 'nw') { const nw = netWorthApprox(), t = totalsByCurrency(), ex = extraWorth(); const cash = Object.entries(t).reduce((q, [c, v]) => q + convert(v.disp, c, 'DOP', today()), 0), debt = Object.entries(t).reduce((q, [c, v]) => q + convert(v.deuda, c, 'DOP', today()), 0) + ex.debo.reduce((q, x) => q + convert(x.v, x.cu, 'DOP', today()), 0), goods = ex.bienes.reduce((q, x) => q + convert(x.v, x.cu, 'DOP', today()), 0), owed = ex.meDeben.reduce((q, x) => q + convert(x.v, x.cu, 'DOP', today()), 0);
     body = `<div class="kp"><div><small>Patrimonio neto</small><b class="${nw.total < 0 ? 'out' : ''}">${money(nw.total)}</b></div><div><small>Dinero</small><b>${money(cash)}</b></div><div><small>Bienes</small><b>${money(goods)}</b></div><div><small>Te deben</small><b class="in">${money(owed)}</b></div><div><small>Deudas</small><b class="out">${money(debt)}</b></div></div>
 <div class="card"><h2>Patrimonio neto (12 meses)</h2><canvas id="c-nw"></canvas><p class="mini" style="margin:6px 0 0">Lo que tienes (cuentas, bienes y lo que te deben) menos lo que debes, en pesos.</p></div>
 <button style="width:100%" onclick="go('debts')"><i class="icon-hand-coins"></i> Ver deudas y bienes</button>`; }
   else body = `<div class="card">${fbar(false)}${a.length ? `<canvas id="c1" style="margin-top:12px"></canvas>` : '<p class="empty">No hay movimientos con estos filtros.</p>'}</div>`;
   app.innerHTML = `${head('Reportes', true)}
-${monthNav(ym, 'repYm')}
+${repTab == 'anu' ? '' : monthNav(ym, 'repYm')}
 <div class="chips tabs" style="margin-bottom:12px">${tabs.map(([k, l]) => `<button class="${repTab == k ? 'on' : ''}" onclick="repTab='${k}';render()">${l}</button>`).join('')}</div>
 ${body}`;
   if (noCharts()) return;
@@ -242,7 +264,7 @@ ${body}`;
   if ($('c-nw')) { const td = today(), nw = months.map(m => netWorthApprox(m >= td.slice(0, 7) ? td : monthEnd(m)).total); ch.push(new Chart($('c-nw'), { type: 'line', data: { labels: lab, datasets: [{ label: 'Patrimonio', data: nw, borderColor: V('--brand'), backgroundColor: V('--brand') + '22', fill: true, tension: .3 }] }, options: { ...o, plugins: { ...o.plugins, legend: { display: false } } } })); }
   if ($('c-pie') && ec.length) {
     const colors = ec.map((_, i) => pal[i % pal.length]), tot = ec.reduce((s2, x) => s2 + x[1], 0);
-    ch.push(new Chart($('c-pie'), { type: 'doughnut', data: { labels: ec.map(x => x[0]), datasets: [{ data: ec.map(x => x[1]), backgroundColor: colors, borderWidth: 0 }] }, options: { responsive: true, aspectRatio: 1.6, cutout: '62%', plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.label + ': ' + money(c.raw) } } } } }));
+    ch.push(new Chart($('c-pie'), { type: 'doughnut', data: { labels: ec.map(x => x[0]), datasets: [{ data: ec.map(x => x[1]), backgroundColor: colors, borderWidth: 0 }] }, options: { responsive: true, aspectRatio: 1.6, cutout: '62%', onClick: (_, els) => { if (els.length) { const cat = ec[els[0].index][0]; F = { c: cat, t: 'e', f: ym + '-01', u: monthEnd(ym), open: true }; go('hist'); } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.label + ': ' + money(c.raw) } } } } }));
     $('catlist').innerHTML = ec.map(([n, v], i) => `<div class="row tap" data-n="${esc(n)}" onclick="F={c:this.dataset.n,t:'e',f:'${ym}-01',u:'${monthEnd(ym)}',open:true};go('hist')"><div class="circ" style="background:${colors[i]}22;color:${colors[i]}"><i class="icon-${icoFor(n, 'e')}"></i></div><div><b>${esc(n)}</b><small>${Math.round(v / tot * 100)}%</small></div><b class="num">${money(v)}</b></div>`).join('');
   }
   if ($('c-cmp')) {
@@ -250,9 +272,25 @@ ${body}`;
     const cats = [...new Set([...Object.keys(g1), ...Object.keys(g0)])].sort((x, y) => (g1[y] || 0) - (g1[x] || 0)).slice(0, 7);
     ch.push(new Chart($('c-cmp'), { type: 'bar', data: { labels: cats, datasets: [{ label: 'Mes anterior', data: cats.map(k => g0[k] || 0), backgroundColor: V('--line'), borderRadius: 4 }, { label: ymLabel(ym), data: cats.map(k => g1[k] || 0), backgroundColor: V('--brand'), borderRadius: 4 }] }, options: { ...o, indexAxis: 'y', scales: { x: { ticks: { callback: axisFmt } } } } }));
   }
+  if ($('c-dow') && E.length) {
+    const dn = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'], ord = [1, 2, 3, 4, 5, 6, 0], dw = [0, 0, 0, 0, 0, 0, 0];
+    E.forEach(x => { const d0 = new Date(x.d + 'T12:00:00').getDay(); dw[d0] += x.v; });
+    ch.push(new Chart($('c-dow'), { type: 'bar', data: { labels: ord.map(i => dn[i]), datasets: [{ label: 'Egresos', data: ord.map(i => round2(dw[i])), backgroundColor: V('--brand'), borderRadius: 6 }] }, options: { ...o, plugins: { ...o.plugins, legend: { display: false } } } }));
+  }
+  if ($('c-yr')) {
+    const yr = String(repYr), yms = [...Array(12)].map((_, i) => `${yr}-${String(i + 1).padStart(2, '0')}`), ys = yms.map(monthStats);
+    ch.push(new Chart($('c-yr'), { data: { labels: MES3, datasets: [{ type: 'bar', label: 'Ingresos', data: ys.map(s => s.inc), backgroundColor: V('--in'), borderRadius: 4 }, { type: 'bar', label: 'Egresos', data: ys.map(s => s.exp), backgroundColor: V('--out'), borderRadius: 4 }] }, options: o }));
+  }
+  if ($('c-pinout')) {
+    const pp = [...new Set([...cfg.people, ...txs.filter(x => x.d.slice(0, 7) == ym).map(x => x.w)].filter(Boolean))];
+    const incP = pp.map(p => txs.filter(x => x.t == 'i' && x.w == p && x.d.slice(0, 7) == ym).reduce((s, x) => s + x.v, 0));
+    const expP = pp.map(p => E.filter(x => x.w == p).reduce((s, x) => s + x.v, 0));
+    ch.push(new Chart($('c-pinout'), { type: 'bar', data: { labels: pp, datasets: [{ label: 'Ingresos', data: incP, backgroundColor: V('--in'), borderRadius: 4 }, { label: 'Egresos', data: expP, backgroundColor: V('--out'), borderRadius: 4 }] }, options: { ...o, onClick: (_, els) => { if (els.length) { const p = pp[els[0].index]; F = { w: p, f: ym + '-01', u: monthEnd(ym), open: true }; go('hist'); } } } }));
+  }
   if ($('c-person')) {
     const byCat = grp(E, 'c'), pc = Object.keys(byCat).sort((x, y) => byCat[y] - byCat[x]).slice(0, 7), pp = [...new Set([...cfg.people, ...E.map(x => x.w).filter(Boolean)])];
-    ch.push(new Chart($('c-person'), { type: 'bar', data: { labels: pc, datasets: pp.map((n, i) => ({ label: n, data: pc.map(k => E.filter(x => x.c == k && x.w == n).reduce((s2, x) => s2 + x.v, 0)), backgroundColor: pal[i % pal.length], borderRadius: 4 })).filter(ds => ds.data.some(v => v > 0)) }, options: { ...o, scales: { x: { stacked: true }, y: { stacked: true, ticks: { callback: axisFmt } } } } }));
+    const pds = pp.map((n, i) => ({ label: n, data: pc.map(k => E.filter(x => x.c == k && x.w == n).reduce((s2, x) => s2 + x.v, 0)), backgroundColor: pal[i % pal.length], borderRadius: 4 })).filter(ds => ds.data.some(v => v > 0));
+    ch.push(new Chart($('c-person'), { type: 'bar', data: { labels: pc, datasets: pds }, options: { ...o, onClick: (_, els) => { if (els.length) { const el = els[0]; F = { c: pc[el.index], w: pds[el.datasetIndex].label, t: 'e', f: ym + '-01', u: monthEnd(ym), open: true }; go('hist'); } }, scales: { x: { stacked: true }, y: { stacked: true, ticks: { callback: axisFmt } } } } }));
   }
   if (a.length && $('c1')) {
     const ms = [...new Set(a.map(x => x.d.slice(0, 7)))].sort(), mi = ms.map(m => sum(a.filter(x => x.d.slice(0, 7) == m), 'i')), me = ms.map(m => sum(a.filter(x => x.d.slice(0, 7) == m), 'e'));
@@ -570,6 +608,10 @@ ${iconThemeHTML()}
 <button type="button" class="${theme == 'claro' ? 'on' : ''}" onclick="setTheme('claro')"><i class="icon-sun"></i> Claro</button>
 <button type="button" class="${theme == 'dark' ? 'on' : ''}" onclick="setTheme('dark')"><i class="icon-moon"></i> Oscuro</button>
 <button type="button" class="${theme == 'auto' ? 'on' : ''}" onclick="setTheme('auto')"><i class="icon-monitor"></i> Auto</button></div></div>
+<div class="card"><h2><i class="icon-sliders"></i> Tamaño y densidad</h2><p class="mini" style="margin:0 0 6px">Solo en este teléfono.</p><div class="seg sm">
+<button type="button" class="${density == 'compact' ? 'on' : ''}" onclick="setDensity('compact')">Compacto</button>
+<button type="button" class="${density == 'normal' ? 'on' : ''}" onclick="setDensity('normal')">Normal</button>
+<button type="button" class="${density == 'large' ? 'on' : ''}" onclick="setDensity('large')">Letra grande</button></div></div>
 <button style="width:100%" onclick="openHomeEdit()"><i class="icon-sliders"></i> Personalizar Inicio</button>`,
     personas: () => `<div class="card"><p class="mini" style="margin:0 0 6px">Toca un nombre para cambiarlo (se actualiza en todos los movimientos) o borrarlo.</p>
 <div class="tags">${cfg.people.map(p => `<button onclick="openPersonEdit(this.dataset.n)" data-n="${esc(p)}"><i class="icon-user"></i>${esc(p)}${p == me ? ' <span class="pill">tú</span>' : ''}</button>`).join('')}</div>

@@ -1,7 +1,7 @@
 'use strict';
-(window.__V = window.__V || {})['sync-ui.js'] = '10.4.0';
+(window.__V = window.__V || {})['sync-ui.js'] = '10.5.0';
 /* Mis finanzas — interfaz de la nube, aplicación de cambios remotos y arranque. */
-const APP_VERSION = '10.4.0';
+const APP_VERSION = '10.5.0';
 const KIND_KEY = { tx: 'txs', acc: 'accs', adj: 'adjs', rec: 'recs', goal: 'goals', debt: 'debts', asset: 'assets' };
 const strip = o => JSON.parse(JSON.stringify(o)); // Firestore no acepta "undefined"
 
@@ -155,7 +155,13 @@ window.ask = ask;
   const bad = ['core.js', 'ui.js', 'screens.js', 'forms.js', 'plan.js', 'extras.js', 'iconos.js', 'deudas.js', 'herramientas.js', 'lock.js', 'sync-ui.js'].filter(f => window.__V[f] != want)
     .map(f => window.__V[f] ? `js/${f} es de la versión ${window.__V[f]} (se esperaba ${want})` : `js/${f} no cargó o es de una versión anterior`);
   if (bad.length) { window.__showFail('Hay archivos de versiones distintas', bad.concat(window.__ERRS)); return; }
-  try { if (shouldWelcome()) tab = 'welcome'; applyTheme(); render(); window.__booted = true; }
+  try {
+    if (shouldWelcome()) tab = 'welcome';
+    applyTheme(); render(); window.__booted = true;
+    const q = new URLSearchParams(location.search).get('quick');
+    if (q == 'e' || q == 'i') openForm(null, q);
+    else if (q == 'rep') go('rep');
+  }
   catch (e) { console.error(e); window.__showFail('La app no pudo arrancar', [String(e && e.message || e)].concat(window.__ERRS)); }
 })();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

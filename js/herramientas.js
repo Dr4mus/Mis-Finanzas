@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['herramientas.js'] = '10.4.0';
+(window.__V = window.__V || {})['herramientas.js'] = '10.5.0';
 /* Mis finanzas — Herramientas: suscripciones detectadas, presupuesto sugerido, simulador de metas,
    lo mío / lo tuyo / lo nuestro, pegar alerta del banco, importar estado de cuenta, reglas de categoría,
    etiquetas y eventos, y cierre de mes. */
@@ -127,6 +127,38 @@ function mineYoursOursCard(ym) {
   const rows = [...Object.entries(m.per).map(([p, v]) => [p, v, 'user']), ['Nuestro (compartido)', m.ours, 'users']].filter(r => r[1] > 0);
   return `<div class="card"><h2><i class="icon-users"></i> Lo mío, lo tuyo, lo nuestro</h2><p class="mini" style="margin:0 0 6px">Gastos personales de cada uno (incluye lo que se pagó para esa persona) y los compartidos del hogar.</p>
 ${rows.map(([n, v, ic]) => `<div class="row">${circ(n, ic)}<div><b>${esc(n)}</b>${bar(v / tot * 100, 'var(--' + accentFor(n) + ')')}</div><b class="num">${money(v)}</b></div>`).join('')}</div>`;
+}
+function freeMoneyCard(ym) {
+  const mTxs = txs.filter(x => x.d.slice(0, 7) == ym);
+  const ppl = [...new Set([...cfg.people, ...mTxs.map(x => x.w)].filter(Boolean))];
+  if (!ppl.length) return '';
+  const rows = ppl.map(p => {
+    const inc = mTxs.filter(x => x.t == 'i' && x.w == p).reduce((s, x) => s + x.v, 0);
+    const exp = mTxs.filter(x => x.t == 'e' && x.w == p).reduce((s, x) => s + x.v, 0);
+    const goal = mTxs.filter(x => x.t == 'g' && x.w == p).reduce((s, x) => s + x.v, 0);
+    return { p, inc, exp, goal, free: round2(inc - exp - goal) };
+  });
+  return `<div class="card"><h2><i class="icon-wallet"></i> Dinero libre por persona</h2><p class="mini" style="margin:0 0 6px">Ingresos menos egresos y aportes a metas en ${ymLabel(ym)}.</p>
+${rows.map(r => `<div class="row tap" data-w="${esc(r.p)}" onclick="F={w:this.dataset.w,f:'${ym}-01',u:'${monthEnd(ym)}',open:true};go('hist')">${circ(r.p, 'user')}<div><b>${esc(r.p)}</b><small>Ing: ${money(r.inc)} · Egr: ${money(r.exp)}${r.goal ? ' · Metas: ' + money(r.goal) : ''}</small></div><b class="num ${r.free < 0 ? 'out' : 'in'}">${r.free >= 0 ? '+' : ''}${money(r.free)}</b></div>`).join('')}</div>`;
+}
+function householdActivityCard() {
+  const list = txs.slice().sort((a, b) => (b.u || b.createdAt || 0) - (a.u || a.createdAt || 0)).slice(0, 15);
+  if (!list.length) return '';
+  const ago = ts => {
+    if (!ts) return '';
+    const m = Math.round((Date.now() - ts) / 60000);
+    if (m < 2) return 'ahora';
+    if (m < 60) return `hace ${m} min`;
+    const h = Math.round(m / 60);
+    if (h < 24) return `hace ${h} h`;
+    return `hace ${Math.round(h / 24)} d`;
+  };
+  return `<div class="card"><h2><i class="icon-clock"></i> Actividad reciente del hogar</h2>
+${list.map(x => {
+    const who = x.byName || x.w || 'Alguien', ts = ago(x.u || x.createdAt);
+    const lbl = x.t == 'tr' ? 'Transferencia' : x.t == 'g' ? 'Meta' : (x.sub || x.c || 'Movimiento');
+    return `<div class="row tap" onclick="openForm('${x.id}')">${circ(who, 'user')}<div><b>${esc(who)}</b><small>${esc(lbl)} · ${fdate(x.d)}${ts ? ' · ' + ts : ''}</small></div><b class="num ${x.t == 'i' ? 'in' : x.t == 'e' ? 'out' : ''}">${x.t == 'i' ? '+' : x.t == 'e' ? '−' : ''}${money(x.v)}</b></div>`;
+  }).join('')}</div>`;
 }
 
 // ============ reglas de categoría ============

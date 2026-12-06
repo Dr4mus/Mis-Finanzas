@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['ui.js'] = '10.4.0';
+(window.__V = window.__V || {})['ui.js'] = '10.5.0';
 /* Mis finanzas — utilidades de interfaz, acciones (guardar/borrar) y navegación. */
 const dlg = document.getElementById('dlg');
 const $ = id => document.getElementById(id);
@@ -209,12 +209,15 @@ function setPalette(id) { if (!PALETTES[id]) return; palette = id; try { localSt
 
 // ============ tema ============
 let theme = 'auto'; try { theme = localStorage.getItem('fin_theme') || 'auto'; } catch (e) { }
+let density = 'normal'; try { density = localStorage.getItem('fin_density') || 'normal'; } catch (e) { }
 function applyTheme() {
   document.documentElement.setAttribute('data-theme', theme == 'auto' ? '' : (theme == 'claro' ? 'light' : 'dark'));
   document.documentElement.setAttribute('data-palette', palette);
+  document.documentElement.setAttribute('data-density', density == 'normal' ? '' : density);
   const m = document.querySelector('meta[name=theme-color]'); if (m) setTimeout(() => m.content = getComputedStyle(document.body).backgroundColor, 0);
 }
 function setTheme(t) { theme = t; try { localStorage.setItem('fin_theme', t); } catch (e) { } applyTheme(); render(); }
+function setDensity(d) { density = d; try { localStorage.setItem('fin_density', d); } catch (e) { } applyTheme(); render(); toast(d == 'compact' ? 'Modo compacto' : d == 'large' ? 'Letra grande' : 'Tamaño normal', { kind: 'ok' }); }
 
 // ============ botón Atrás del teléfono y hojas que se deslizan ============
 // Cada pantalla (y cada subpantalla de Ajustes y Herramientas) es una entrada del historial: Atrás vuelve a la anterior.

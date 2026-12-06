@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['forms.js'] = '10.4.0';
+(window.__V = window.__V || {})['forms.js'] = '10.5.0';
 /* Mis finanzas — formularios y diálogos. */
 const accOpt = (a, s, d) => `<option value="${a.id}"${a.id == s ? ' selected' : ''}>${esc(a.name)} (${a.currency}) · ${money(acctBalance(a, d), a.currency)}${earm(a) > 0 ? ' · libre ' + money(freeBal(a, d), a.currency) : ''}</option>`;
 // Un solo control para el tipo: Egreso · Ingreso · Transferir · Meta
@@ -35,7 +35,7 @@ function openForm(id, t) {
   let accId = x.accId || (!x.id && accs.some(a => a.id == L.accId) ? L.accId : '');
   if (accId && !accs.some(a => a.id == accId)) accId = '';
   if (!accId) accId = accs[0].id;
-  fm = { id: x.id, t: x.t || (t == 'i' ? 'i' : 'e'), d: x.d || today(), a: x.a || '', cu: x.cu || (!x.id && L.cu) || 'DOP', r: x.r || '', aa: x.aa ?? '', c: x.c, sub: x.sub || '', w: x.w || defaultWho(), accId, n: x.n || '', split: x.split || '', cr: x.cr, rec: x.rec, byName: x.byName, accWasMissing: !!(x.accId && x.accId != accId), tags: x.tags || [], grp: x.grp, cTouched: !!x.id, rev: x.rev, c0: x.c };
+  fm = { id: x.id, t: x.t || (t == 'i' ? 'i' : 'e'), d: x.d || today(), a: x.a || '', cu: x.cu || (!x.id && L.cu) || 'DOP', r: x.r || '', aa: x.aa ?? '', c: x.c, sub: x.sub || '', w: x.w || defaultWho(), accId, n: x.n || '', split: x.split || '', cr: x.cr, rec: x.rec, byName: x.byName, accWasMissing: !!(x.accId && x.accId != accId), tags: x.tags || [], grp: x.grp, photo: x.photo || '', cmt: Array.isArray(x.cmt) ? x.cmt.map(m => ({ ...m })) : [], cTouched: !!x.id, rev: x.rev, c0: x.c };
   if (fm.cu != 'DOP' && !fm.r) fm.r = rateOf(fm.cu, fm.d) || '';
   drawForm(); dlgShow();
   if (!fm.id) setTimeout(() => { const el = $('amt'); if (el) el.focus(); }, 60);
@@ -61,9 +61,15 @@ ${f.ruleHit ? `<small class="mini" style="margin-top:-4px"><i class="icon-wand-s
 ${ac ? `<label>Monto que ${f.t == 'e' ? 'sale de' : 'entra a'} la cuenta (${ac.currency})<input type="number" inputmode="decimal" step="0.01" min="0.01" required value="${esc(f.aa)}" placeholder="${est ? '≈ ' + est : ''}" oninput="fm.aa=this.value"></label>${est ? `<button type="button" class="link" style="justify-self:start" onclick="fm.aa='${est}';drawForm()">Usar estimado: ${est}</button>` : ''}` : ''}
 <div><small class="mut">${f.t == 'e' ? 'Quién pagó' : 'Quién'}</small><div class="chips" style="margin-top:4px">${ppl.map(p => `<button type="button" class="${p == f.w ? 'on' : ''}" data-p="${esc(p)}" onclick="fm.w=this.dataset.p;if(fm.split=='for:'+fm.w)fm.split='';drawForm()">${esc(p)}</button>`).join('')}</div></div>
 ${f.t == 'e' && cfg.people.length > 1 ? `<div><small class="mut">¿Para quién?</small><div class="chips" style="margin-top:4px">${[['', 'Personal'], ['half', 'Compartido'], ...cfg.people.filter(p => p != f.w).map(p => ['for:' + p, 'Para ' + p])].map(([v, l]) => `<button type="button" class="${(f.split || '') == v ? 'on' : ''}" data-v="${esc(v)}" onclick="fm.split=this.dataset.v;drawForm()">${esc(l)}</button>`).join('')}</div>${f.split ? `<small class="mini">${f.split == 'half' ? 'Se divide entre ' + cfg.people.length + ': cada quien pone ' + money((+f.a || 0) / cfg.people.length) + '.' : esc(f.split.slice(4)) + ' le deberá el total a ' + esc(f.w) + '.'} Lo ves en Más → Cuentas claras.</small>` : ''}</div>` : ''}
-<details class="more"${f.n || (f.tags || []).length ? ' open' : ''}><summary>Más opciones ›</summary>
+<details class="more"${f.n || (f.tags || []).length || f.photo || (f.cmt || []).length ? ' open' : ''}><summary>Más opciones ›</summary>
 <input value="${esc(f.n)}" oninput="fm.n=this.value;autoRule()" placeholder="Nota (opcional)" aria-label="Nota">
 <label>Etiquetas (para un viaje, evento…)<input id="tg-in" value="${esc((f.tags || []).join(', '))}" oninput="fm.tags=this.value.split(',').map(tagClean).filter(Boolean)" placeholder="Ej: viaje-samana" list="dl-tags"><datalist id="dl-tags">${allTags().map(t => `<option value="${esc(t)}">`).join('')}</datalist></label>
+<div><small class="mut">Foto del recibo</small>
+${f.photo ? `<div class="add" style="margin-top:6px;align-items:center"><img src="${f.photo}" alt="Recibo" onclick="viewPhoto(fm.photo)" style="width:56px;height:56px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:pointer"><button type="button" onclick="viewPhoto(fm.photo)">Ver</button><button type="button" class="d" onclick="fm.photo='';drawForm()">Quitar</button></div>`
+      : `<div style="margin-top:4px"><label style="display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--soft);cursor:pointer;font-size:13px"><i class="icon-receipt"></i> Adjuntar recibo<input type="file" accept="image/*" style="display:none" onchange="fmPhoto(this)"></label></div>`}</div>
+<div><small class="mut">Comentarios${(f.cmt || []).length ? ` (${f.cmt.length})` : ''}</small>
+${(f.cmt || []).length ? `<div style="display:grid;gap:6px;margin:6px 0">${f.cmt.map((m, idx) => `<div style="background:var(--soft);padding:8px 10px;border-radius:10px;font-size:13px"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(m.w || 'Alguien')}</b><small class="mut">${m.d ? new Date(m.d).toLocaleDateString('es-DO', { day: 'numeric', month: 'short' }) : ''}</small></div><div style="margin-top:2px">${esc(m.t)}</div></div>`).join('')}</div>` : ''}
+<div class="add" style="margin-top:4px"><input id="fm-cmt" placeholder="Escribe un comentario…" maxlength="300" onkeydown="if(event.key=='Enter'){event.preventDefault();addFmCmt()}"><button type="button" onclick="addFmCmt()">Enviar</button></div></div>
 ${f.id ? '' : `<button type="button" class="link" style="justify-self:start" onclick="shortcutFromForm()"><i class="icon-zap"></i> Crear un atajo con esto</button>`}
 </details>
 ${footer(f.id, `delTx('${f.id}')`, `<button type="button" onclick="dupTx()"><i class="icon-copy"></i> Duplicar</button>`)}</form>`;
@@ -82,7 +88,40 @@ function autoRule() {
   if (fm.cTouched) return; const r = matchRule((fm.sub || '') + ' ' + (fm.n || ''), fm.t);
   if (r && (r.c != fm.c || fm.ruleHit != r.m)) { const keep = { sub: fm.sub, n: fm.n }, el = document.activeElement, id = el && el.getAttribute('aria-label'), pos = el && el.selectionStart; fm.c = r.c; fm.ruleHit = r.m; drawForm(); Object.assign(fm, keep); const back = id && dlg.querySelector(`[aria-label="${id}"]`); if (back) { back.focus(); try { back.setSelectionRange(pos, pos); } catch (e) { } } }
 }
-function dupTx() { Object.assign(fm, { id: undefined, d: today(), cr: undefined, rec: undefined, byName: undefined, rev: undefined, c0: undefined }); drawForm(); toast('Copia lista con fecha de hoy: revisa y guarda.'); }
+function dupTx() { Object.assign(fm, { id: undefined, d: today(), cr: undefined, rec: undefined, byName: undefined, rev: undefined, c0: undefined, photo: '', cmt: [] }); drawForm(); toast('Copia lista con fecha de hoy: revisa y guarda.'); }
+function addFmCmt() {
+  const el = $('fm-cmt'), txt = (el && el.value || '').trim(); if (!txt) return;
+  const who = myPerson() || (window.Cloud && window.Cloud.myName) || fm.w || 'Yo';
+  fm.cmt = [...(fm.cmt || []), { w: who, t: txt.slice(0, 300), d: Date.now() }].slice(-30);
+  drawForm();
+}
+function fmPhoto(inp) {
+  const file = inp && inp.files && inp.files[0]; if (!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const max = 720, sc = Math.min(1, max / Math.max(img.width, img.height));
+      const cv = document.createElement('canvas'); cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      let d = cv.toDataURL('image/webp', 0.72);
+      if (!d.startsWith('data:image/webp') || d.length > 260000) d = cv.toDataURL('image/jpeg', 0.72);
+      if (d.length > 300000) return fail('La foto es muy pesada incluso comprimida.');
+      fm.photo = d; drawForm(); toast('Recibo adjuntado', { kind: 'ok' });
+    };
+    img.onerror = () => fail('No se pudo leer esa foto.');
+    img.src = r.result;
+  };
+  r.readAsDataURL(file); inp.value = '';
+}
+function viewPhoto(src) {
+  if (!src) return;
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.86);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px';
+  ov.innerHTML = `<img src="${src}" style="max-width:100%;max-height:84vh;border-radius:12px;object-fit:contain"><button type="button" style="margin-top:12px;padding:10px 22px;border-radius:99px;border:0;background:#fff;color:#111;font-weight:700;cursor:pointer">Cerrar</button>`;
+  ov.onclick = () => ov.remove();
+  document.body.appendChild(ov);
+}
 async function sv(e) {
   e.preventDefault(); const f = fm, a = parseFloat(f.a), r = f.cu == 'DOP' ? 1 : parseFloat(f.r);
   if (!(a > 0)) return fail('Escribe un monto mayor que cero.');
@@ -97,6 +136,8 @@ async function sv(e) {
   if (f.t == 'e' && !(await enoughOrAsk(ac, aa, f.d, f.id))) return false;
   const o = { id: f.id, t: f.t, d: f.d, c: f.c, sub: (f.sub || '').trim(), w: f.w, accId: f.accId, a, cu: f.cu, r, v, aa: round2(aa), n: f.n.trim(), cr: f.cr };
   if ((f.tags || []).length) o.tags = [...new Set(f.tags.map(tagClean).filter(Boolean))]; if (f.grp) o.grp = f.grp;
+  if (f.photo) o.photo = f.photo;
+  if ((f.cmt || []).length) o.cmt = f.cmt;
   if (f.rec) o.rec = f.rec; if (f.byName) o.byName = f.byName;
   if (f.t == 'e' && f.split && f.split != 'for:' + f.w) o.split = f.split;
   rememberLast({ accId: f.accId, cu: f.cu, w: f.w });

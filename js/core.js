@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['core.js'] = '10.4.0';
+(window.__V = window.__V || {})['core.js'] = '10.5.0';
 /* Mis finanzas — núcleo: utilidades, estado, almacenamiento y cálculos.
    Los demás scripts (views.js, sync-ui.js) comparten estas variables globales. */
 
@@ -99,6 +99,8 @@ function cleanTx(x) {
   if (x.split != null && !(x.split == 'half' || /^for:/.test(String(x.split)))) delete o.split;
   for (const k of ['accId', 'accIdTo', 'goalId', 'home', 'debtId']) if (o[k] != null && !ID_RE.test(String(o[k]))) o[k] = null;
   if (x.tags != null) o.tags = (Array.isArray(x.tags) ? x.tags : []).map(String).filter(Boolean).slice(0, 10);
+  if (typeof x.photo == 'string' && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]{10,320000}$/.test(x.photo)) o.photo = x.photo; else delete o.photo;
+  if (Array.isArray(x.cmt)) o.cmt = x.cmt.filter(m => m && typeof m == 'object' && m.t).map(m => ({ w: String(m.w || '').slice(0, 40), t: String(m.t).trim().slice(0, 300), d: num(m.d) || Date.now() })).filter(m => m.t).slice(0, 30); else delete o.cmt;
   return o;
 }
 // Avisos de Inicio ignorados o silenciados, por persona: { nombre: { mute: { regla: { l, d } }, skip: { aviso: 'AAAA-MM-DD' } } }
@@ -122,6 +124,7 @@ function cleanState(o) {
   c.alertsOff = cleanAlertsOff(c.alertsOff);
   c.homeName = typeof c.homeName == 'string' ? c.homeName.trim().slice(0, 40) : '';
   c.crest = typeof c.crest == 'string' && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]{10,220000}$/.test(c.crest) ? c.crest : '';
+  c.antMax = num(c.antMax) > 0 ? num(c.antMax) : 500;
   return {
     cfg: c, cfgT: num(o.cfgT),
     txs: arr(o.txs, cleanTx),
