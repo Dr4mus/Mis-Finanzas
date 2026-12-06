@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['screens.js'] = '10.7.0';
+(window.__V = window.__V || {})['screens.js'] = '11.1.0';
 /* Mis finanzas — pantallas. */
 let repYm = today().slice(0, 7);
 const bar = (pct, col) => `<div class="bar"><div style="width:${Math.max(0, Math.min(100, pct))}%;background:${col}"></div></div>`;
@@ -49,8 +49,9 @@ function histRow(x, gone) {
   if (x.cu && x.cu != 'DOP' && (x.t == 'i' || x.t == 'e')) sub.push(money(x.a, x.cu));
   if (x.n) sub.push(esc(x.n));
   if ((x.tags || []).length) sub.push(x.tags.map(t => '#' + esc(t)).join(' '));
-  const badges = (x.photo ? ' <i class="icon-receipt mut" title="Tiene recibo"></i>' : '') + ((x.cmt || []).length ? ` <i class="icon-message-square mut" title="${x.cmt.length} comentario(s)"></i>` : '');
-  return `<div class="row${gone ? ' gone' : ' tap'}"${gone ? '' : ` onclick="${open}"`}>${circ(x.c || x.t, ic)}
+  const hasPh = (x.photos && x.photos.length) || x.photo;
+  const badges = (hasPh ? ' <i class="icon-receipt mut" title="Tiene recibo"></i>' : '') + ((x.cmt || []).length ? ` <i class="icon-message-square mut" title="${x.cmt.length} comentario(s)"></i>` : '');
+  return `<div class="row${gone ? ' gone' : ' tap'}"${!gone && (x.t == 'e' || x.t == 'i') ? ` data-txid="${x.id}"` : ''}${gone ? '' : ` onclick="${open}"`}>${circ(x.c || x.t, ic)}
 <div><b>${ti}${badges}${x.rev && !gone ? '<span class="revtag">revisar</span>' : ''}</b><small>${sub.join(' · ')}${gone ? ' · borrado' : ''}</small></div>
 <b class="${cls} num">${amt}</b>${gone ? `<button onclick="restoreTx('${x.id}')">Restaurar</button>` : ''}</div>`;
 }

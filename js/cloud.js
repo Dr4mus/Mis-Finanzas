@@ -1,4 +1,4 @@
-(window.__V = window.__V || {})['cloud.js'] = '10.7.0';
+(window.__V = window.__V || {})['cloud.js'] = '11.1.0';
 /* Mis finanzas — sincronización con Firebase (Auth + Firestore).
    Solo se activa si js/config.js tiene la configuración de tu proyecto. */
 // Acepta window.FIREBASE_CONFIG = {...} o el bloque tal cual lo da Firebase: const firebaseConfig = {...};
@@ -22,7 +22,7 @@ const msg = e => ERR[e && e.code] || (e && e.message) || String(e);
 if (C.enabled) start().catch(e => { C.ready = true; C.error = 'No se pudo iniciar la nube: ' + msg(e); notify('state'); });
 
 async function start() {
-  const fb = await import('../vendor/firebase.js?v=10.7.0');
+  const fb = await import('../vendor/firebase.js?v=11.1.0');
   const app = fb.initializeApp(conf);
   let auth; try { auth = fb.initializeAuth(app, { persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence], popupRedirectResolver: fb.browserPopupRedirectResolver }); } catch (e) { auth = fb.getAuth(app); }
   if (fb.getRedirectResult) fb.getRedirectResult(auth).catch(e => { if (e && e.code && e.code != 'auth/no-auth-event') { C.error = msg(e); notify('state'); } });
@@ -187,6 +187,26 @@ async function start() {
         b.commit().catch(fail);
       }
     },
-    wipeAll(list) { const t = Date.now(); C.pushItems(list.map(x => ({ ...x, u: t, del: t, d: x.k == 'tx' ? x.d : null }))); }
+    wipeAll(list) { const t = Date.now(); C.pushItems(list.map(x => ({ ...x, u: t, del: t, d: x.k == 'tx' ? x.d : null }))); },
+    async deleteAccount() {
+      if (!auth.currentUser) return;
+      if (!(await window.ask('Se eliminará tu cuenta de acceso y tus datos personales de la nube. Si estás solo en tu hogar, también se borrarán sus datos. Esta acción no se puede deshacer.', { title: '¿Eliminar mi cuenta?', ok: 'Sí, eliminar todo', danger: true }))) return;
+      try {
+        const uid = C.uid, hid = C.hid;
+        if (hid) {
+          if ((C.members || []).length <= 1) await C.wipeAll(window.getAllItems());
+          await fb.updateDoc(hogarRef(hid), { members: fb.arrayRemove(uid), ['names.' + uid]: fb.deleteField() }).catch(() => { });
+        }
+        await fb.deleteDoc(fb.doc(db, 'users', uid)).catch(() => { });
+        await auth.currentUser.delete();
+        stop(); C.hid = null; C.user = null; C.uid = null; lsSet(HID_KEY, null);
+        window.resetLocalData && window.resetLocalData();
+        notify('state');
+        window.toast && window.toast('Cuenta eliminada', { kind: 'ok' });
+      } catch (e) {
+        if (e && e.code == 'auth/requires-recent-login') toastErr('Por seguridad, cierra sesión, vuelve a entrar y repite “Eliminar mi cuenta”.');
+        else fail(e);
+      }
+    }
   });
 }

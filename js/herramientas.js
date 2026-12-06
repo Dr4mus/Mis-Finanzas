@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['herramientas.js'] = '10.7.0';
+(window.__V = window.__V || {})['herramientas.js'] = '11.1.0';
 /* Mis finanzas — Herramientas: suscripciones detectadas, presupuesto sugerido, simulador de metas,
    lo mío / lo tuyo / lo nuestro, pegar alerta del banco, importar estado de cuenta, reglas de categoría,
    etiquetas y eventos, y cierre de mes. */
@@ -401,6 +401,15 @@ function insights(all) {
   const td = today(), ym = td.slice(0, 7), day = +td.slice(8, 10), out = [], mes = m => ymLabel(m).split(' ')[0], nextM = 'Vuelve a salir el mes que viene.';
   const E = txs.filter(x => x.t == 'e' && x.d.slice(0, 7) == ym), spent = E.reduce((q, x) => q + x.v, 0);
   const cc = catCompare(ym);
+  const bud = budgetFor(ym), dim = +monthEnd(ym).slice(8, 10);
+  if (day >= 5 && bud && bud.cats) {
+    const byC = grp(E, 'c');
+    const pred = Object.entries(bud.cats).filter(([c, b]) => b > 0 && (byC[c] || 0) > 0 && (byC[c] || 0) < b).map(([c, b]) => {
+      const s = byC[c], exDay = Math.ceil(b / (s / day));
+      return { c, b, s, exDay };
+    }).filter(x => x.exDay <= dim).sort((a, b) => a.exDay - b.exDay)[0];
+    if (pred) out.push(insTag({ p: 88, ic: icoFor(pred.c, 'e'), c: 'warn', t: `A este ritmo agotas ${esc(pred.c)} el día ${pred.exDay}`, s: `Llevas ${money(pred.s)} de ${money(pred.b)} (${Math.round(pred.s / pred.b * 100)}%).`, go: "go('bud')" }, `ins:pred:${pred.c}:${ym}`, 'ins:pred:' + pred.c, `si una categoría va a agotar su presupuesto`, nextM));
+  }
   let hot = null;
   if (cc && cc.avgTot > 0 && day >= 5) {
     const tp = cc.expTot > 0 ? cc.vTot / cc.expTot : 1;

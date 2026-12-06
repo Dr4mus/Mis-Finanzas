@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['plan.js'] = '10.7.0';
+(window.__V = window.__V || {})['plan.js'] = '11.1.0';
 /* Mis finanzas — Planificar: te alcanza, saldo proyectado, comparación con tu promedio,
    calendario de pagos y recordatorios para el calendario del teléfono. */
 let planDays = 30, planDaily = true, calYm = today().slice(0, 7), calDay = '';
@@ -193,8 +193,43 @@ function icsGo(mode) {
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
+// ============ Línea de tiempo 30 días y Simulador "¿Qué pasa si…?" ============
+let wiAmt = '', wiCuotas = 1;
+function timelineCard() {
+  const td = today(), lim = addDays(td, 30), s = safeToSpend();
+  if (!s) return '';
+  const evs = [...calendarEvents(td.slice(0, 7)), ...calendarEvents(addMonths(td.slice(0, 7), 1))]
+    .filter(e => e.d >= td && e.d <= lim && e.st != 'done' && e.v > 0)
+    .sort((a, b) => a.d.localeCompare(b.d));
+  let bal = s.free;
+  const rows = evs.slice(0, 14).map(e => {
+    const inflow = e.k == 'i' || (e.k == 'debt' && e.dir == 'owed');
+    const dv = convert(e.v, e.cu || 'DOP', 'DOP', e.d);
+    bal = round2(bal + (inflow ? dv : -dv));
+    return `<div class="row">${circ(e.name, e.icon || 'calendar')}<div><b>${esc(e.name)}</b><small>${fday(e.d)} · saldo ${money(bal)}</small></div><b class="num ${inflow ? 'in' : 'out'}">${inflow ? '+' : '−'}${money(e.v, e.cu)}</b></div>`;
+  }).join('');
+  return `<div class="card"><h2><i class="icon-clock"></i> Flujo de caja (próximos 30 días)</h2>
+<p class="mini" style="margin:0 0 8px">Hoy libre: <b>${money(s.free)}</b> → en 30 días: <b class="${bal < 0 ? 'out' : 'in'}">${money(bal)}</b></p>
+${rows || '<p class="mini" style="margin:0">No hay cobros ni pagos programados en los próximos 30 días.</p>'}</div>`;
+}
+function whatIfCard() {
+  const amt = parseFloat(wiAmt) || 0, cu = Math.max(1, +wiCuotas || 1), cuota = amt > 0 ? round2(amt / cu) : 0;
+  const s = safeToSpend(), afterMonth = s ? round2(s.left - cuota) : null;
+  return `<div class="card"><h2><i class="icon-calculator"></i> Simulador “¿Qué pasa si…?”</h2>
+<p class="mini" style="margin:0 0 8px">Prueba cómo afecta a tu bolsillo una compra grande o a cuotas antes de hacerla.</p>
+<div class="two"><label>Monto de la compra<input type="number" inputmode="decimal" min="0" step="0.01" value="${esc(wiAmt)}" placeholder="Ej: 24000" oninput="wiAmt=this.value;const r=$('wi-res');if(r)r.innerHTML=whatIfResHTML()"></label>
+<label>Cuotas (meses)<select onchange="wiCuotas=+this.value;const r=$('wi-res');if(r)r.innerHTML=whatIfResHTML()">${[1, 3, 6, 12, 18, 24].map(n => `<option value="${n}"${cu == n ? ' selected' : ''}>${n == 1 ? '1 (al contado)' : n + ' cuotas'}</option>`).join('')}</select></label></div>
+<div id="wi-res" style="margin-top:8px">${whatIfResHTML()}</div></div>`;
+}
+function whatIfResHTML() {
+  const amt = parseFloat(wiAmt) || 0, cu = Math.max(1, +wiCuotas || 1);
+  if (!(amt > 0)) return '';
+  const cuota = round2(amt / cu), s = safeToSpend(), after = s ? round2(s.left - cuota) : null;
+  return `<div class="note">Pagarías <b>${money(cuota)}</b>${cu > 1 ? ` al mes por ${cu} meses` : ' hoy'}.${after != null ? ` Tu margen ${s.income ? 'hasta el próximo cobro' : 'del mes'} quedaría en <b class="${after < 0 ? 'out' : 'in'}">${money(after)}</b>.` : ''}</div>`;
+}
+
 // ============ pantalla Planificar ============
 function renderPlan(app) {
-  app.innerHTML = `${head('Planificar', true)}${alcanzaCard(true)}${projectionCard()}${calendarCard()}${remindersCard()}`;
+  app.innerHTML = `${head('Planificar', true)}${alcanzaCard(true)}${timelineCard()}${whatIfCard()}${projectionCard()}${calendarCard()}${remindersCard()}`;
   drawProjection();
 }

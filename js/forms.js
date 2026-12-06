@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['forms.js'] = '10.7.0';
+(window.__V = window.__V || {})['forms.js'] = '11.1.0';
 /* Mis finanzas — formularios y diálogos. */
 const accOpt = (a, s, d) => `<option value="${a.id}"${a.id == s ? ' selected' : ''}>${esc(a.name)} (${a.currency}) · ${money(acctBalance(a, d), a.currency)}${earm(a) > 0 ? ' · libre ' + money(freeBal(a, d), a.currency) : ''}</option>`;
 // Un solo control para el tipo: Egreso · Ingreso · Transferir · Meta
@@ -35,7 +35,7 @@ function openForm(id, t) {
   let accId = x.accId || (!x.id && accs.some(a => a.id == L.accId) ? L.accId : '');
   if (accId && !accs.some(a => a.id == accId)) accId = '';
   if (!accId) accId = accs[0].id;
-  fm = { id: x.id, t: x.t || (t == 'i' ? 'i' : 'e'), d: x.d || today(), a: x.a || '', cu: x.cu || (!x.id && L.cu) || 'DOP', r: x.r || '', aa: x.aa ?? '', c: x.c, sub: x.sub || '', w: x.w || defaultWho(), accId, n: x.n || '', split: x.split || '', cr: x.cr, rec: x.rec, byName: x.byName, accWasMissing: !!(x.accId && x.accId != accId), tags: x.tags || [], grp: x.grp, photo: x.photo || '', cmt: Array.isArray(x.cmt) ? x.cmt.map(m => ({ ...m })) : [], cTouched: !!x.id, rev: x.rev, c0: x.c };
+  fm = { id: x.id, t: x.t || (t == 'i' ? 'i' : 'e'), d: x.d || today(), a: x.a || '', cu: x.cu || (!x.id && L.cu) || 'DOP', r: x.r || '', aa: x.aa ?? '', c: x.c, sub: x.sub || '', w: x.w || defaultWho(), accId, n: x.n || '', split: x.split || '', cr: x.cr, rec: x.rec, byName: x.byName, accWasMissing: !!(x.accId && x.accId != accId), tags: x.tags || [], grp: x.grp, photos: Array.isArray(x.photos) ? [...x.photos] : (x.photo ? [x.photo] : []), cmt: Array.isArray(x.cmt) ? x.cmt.map(m => ({ ...m })) : [], cTouched: !!x.id, rev: x.rev, c0: x.c };
   if (fm.cu != 'DOP' && !fm.r) fm.r = rateOf(fm.cu, fm.d) || '';
   drawForm(); dlgShow();
   if (!fm.id) setTimeout(() => { const el = $('amt'); if (el) el.focus(); }, 60);
@@ -61,13 +61,13 @@ ${f.ruleHit ? `<small class="mini" style="margin-top:-4px"><i class="icon-wand-s
 <label>Cuenta<select onchange="sk('accId',this.value)">${accs.map(a => `<option value="${a.id}"${f.accId == a.id ? ' selected' : ''}>${esc(a.name)}${a.currency != 'DOP' ? ' (' + a.currency + ')' : ''}</option>`).join('')}</select></label></div>
 ${ac ? `<label>Monto que ${f.t == 'e' ? 'sale de' : 'entra a'} la cuenta (${ac.currency})<input type="number" inputmode="decimal" step="0.01" min="0.01" required value="${esc(f.aa)}" placeholder="${est ? '≈ ' + est : ''}" oninput="fm.aa=this.value"></label>${est ? `<button type="button" class="link" style="justify-self:start" onclick="fm.aa='${est}';drawForm()">Usar estimado: ${est}</button>` : ''}` : ''}
 <div><small class="mut">${f.t == 'e' ? 'Quién pagó' : 'Quién'}</small><div class="chips" style="margin-top:4px">${ppl.map(p => `<button type="button" class="${p == f.w ? 'on' : ''}" data-p="${esc(p)}" onclick="fm.w=this.dataset.p;if(fm.split=='for:'+fm.w)fm.split='';drawForm()">${esc(p)}</button>`).join('')}</div></div>
-${f.t == 'e' && cfg.people.length > 1 ? `<div><small class="mut">¿Para quién?</small><div class="chips" style="margin-top:4px">${[['', 'Personal'], ['half', 'Compartido'], ...cfg.people.filter(p => p != f.w).map(p => ['for:' + p, 'Para ' + p])].map(([v, l]) => `<button type="button" class="${(f.split || '') == v ? 'on' : ''}" data-v="${esc(v)}" onclick="fm.split=this.dataset.v;drawForm()">${esc(l)}</button>`).join('')}</div>${f.split ? `<small class="mini">${f.split == 'half' ? 'Se divide entre ' + cfg.people.length + ': cada quien pone ' + money((+f.a || 0) / cfg.people.length) + '.' : esc(f.split.slice(4)) + ' le deberá el total a ' + esc(f.w) + '.'} Lo ves en Más → Cuentas claras.</small>` : ''}</div>` : ''}
-<details class="more"${f.n || (f.tags || []).length || f.photo || (f.cmt || []).length ? ' open' : ''}><summary>Más opciones ›</summary>
+${f.t == 'e' && cfg.people.length > 1 ? `<div><small class="mut">¿Para quién?</small><div class="chips" style="margin-top:4px">${[['', 'Personal'], ['half', 'Compartido'], ...cfg.people.filter(p => p != f.w).map(p => ['for:' + p, 'Para ' + p])].map(([v, l]) => `<button type="button" class="${(f.split || '') == v ? 'on' : ''}" data-v="${esc(v)}" onclick="fm.split=this.dataset.v;fm.splitTouched=true;drawForm()">${esc(l)}</button>`).join('')}</div>${f.split ? `<small class="mini">${f.split == 'half' ? 'Se divide entre ' + cfg.people.length + ': cada quien pone ' + money((+f.a || 0) / cfg.people.length) + '.' : esc(f.split.slice(4)) + ' le deberá el total a ' + esc(f.w) + '.'} Lo ves en Más → Cuentas claras.</small>` : ''}</div>` : ''}
+<details class="more"${f.n || (f.tags || []).length || (f.photos || []).length || (f.cmt || []).length ? ' open' : ''}><summary>Más opciones ›</summary>
 <input value="${esc(f.n)}" oninput="fm.n=this.value;autoRule()" placeholder="Nota (opcional)" aria-label="Nota">
 <label>Etiquetas (para un viaje, evento…)<input id="tg-in" value="${esc((f.tags || []).join(', '))}" oninput="fm.tags=this.value.split(',').map(tagClean).filter(Boolean)" placeholder="Ej: viaje-samana" list="dl-tags"><datalist id="dl-tags">${allTags().map(t => `<option value="${esc(t)}">`).join('')}</datalist></label>
-<div><small class="mut">Foto del recibo</small>
-${f.photo ? `<div class="add" style="margin-top:6px;align-items:center"><img src="${f.photo}" alt="Recibo" onclick="viewPhoto(fm.photo)" style="width:56px;height:56px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:pointer"><button type="button" onclick="viewPhoto(fm.photo)">Ver</button><button type="button" class="d" onclick="fm.photo='';drawForm()">Quitar</button></div>`
-      : `<div style="margin-top:4px"><label style="display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--soft);cursor:pointer;font-size:13px"><i class="icon-receipt"></i> Adjuntar recibo<input type="file" accept="image/*" style="display:none" onchange="fmPhoto(this)"></label></div>`}</div>
+<div><small class="mut">Fotos del recibo (${(f.photos || []).length}/4)</small>
+${(f.photos || []).length ? `<div class="add" style="margin-top:6px;flex-wrap:wrap;align-items:center">${f.photos.map((ph, i) => `<div style="position:relative"><img src="${ph}" alt="Recibo ${i + 1}" onclick="viewPhoto(${i})" style="width:56px;height:56px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:pointer"><button type="button" onclick="fm.photos.splice(${i},1);drawForm()" aria-label="Quitar" style="position:absolute;top:-6px;right:-6px;min-height:20px;width:20px;padding:0;border-radius:99px;background:var(--out);color:#fff;font-size:12px;line-height:1">×</button></div>`).join('')}</div>` : ''}
+<div class="add" style="margin-top:6px;flex-wrap:wrap">${(f.photos || []).length < 4 ? `<label style="display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--soft);cursor:pointer;font-size:13px"><i class="icon-receipt"></i> ${(f.photos || []).length ? 'Agregar otra foto' : 'Adjuntar recibo'}<input type="file" accept="image/*" multiple style="display:none" onchange="fmPhoto(this)"></label>` : ''}${(f.photos || []).length ? `<button type="button" id="ocr-btn" onclick="ocrReceipts()"><i class="icon-wand-sparkles"></i> Leer recibo</button>` : ''}</div></div>
 <div><small class="mut">Comentarios${(f.cmt || []).length ? ` (${f.cmt.length})` : ''}</small>
 ${(f.cmt || []).length ? `<div style="display:grid;gap:6px;margin:6px 0">${f.cmt.map((m, idx) => `<div style="background:var(--soft);padding:8px 10px;border-radius:10px;font-size:13px"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(m.w || 'Alguien')}</b><small class="mut">${m.d ? new Date(m.d).toLocaleDateString('es-DO', { day: 'numeric', month: 'short' }) : ''}</small></div><div style="margin-top:2px">${esc(m.t)}</div></div>`).join('')}</div>` : ''}
 <div class="add" style="margin-top:4px"><input id="fm-cmt" placeholder="Escribe un comentario…" maxlength="300" onkeydown="if(event.key=='Enter'){event.preventDefault();addFmCmt()}"><button type="button" onclick="addFmCmt()">Enviar</button></div></div>
@@ -79,7 +79,7 @@ ${footer(f.id, `delTx('${f.id}')`, `<button type="button" onclick="dupTx()"><i c
 function sk(k, v) {
   const old = fm[k]; fm[k] = v;
   if (k == 't') { fm.c = null; fm.sub = ''; fm.split = ''; fm.ruleHit = ''; }
-  if (k == 'c') { if (((cfg.subs || {})[old] || []).includes(fm.sub)) fm.sub = ''; fm.cTouched = true; fm.ruleHit = ''; } // el comercio escrito a mano se queda; la subcategoría de la otra categoría no
+  if (k == 'c') { if (((cfg.subs || {})[old] || []).includes(fm.sub)) fm.sub = ''; fm.cTouched = true; fm.ruleHit = ''; if (!fm.id && fm.t == 'e' && !fm.splitTouched && cfg.catSplits && cfg.catSplits[v]) fm.split = cfg.catSplits[v]; } // el comercio escrito a mano se queda; la subcategoría de la otra categoría no
   if (k == 'cu' || k == 'accId') fm.aa = '';
   if ((k == 'cu' || k == 'd') && fm.cu != 'DOP') fm.r = rateOf(fm.cu, fm.d) || fm.r;
   drawForm();
@@ -89,7 +89,7 @@ function autoRule() {
   if (fm.cTouched) return; const r = matchRule((fm.sub || '') + ' ' + (fm.n || ''), fm.t);
   if (r && (r.c != fm.c || fm.ruleHit != r.m)) { const keep = { sub: fm.sub, n: fm.n }, el = document.activeElement, id = el && el.getAttribute('aria-label'), pos = el && el.selectionStart; fm.c = r.c; fm.ruleHit = r.m; drawForm(); Object.assign(fm, keep); const back = id && dlg.querySelector(`[aria-label="${id}"]`); if (back) { back.focus(); try { back.setSelectionRange(pos, pos); } catch (e) { } } }
 }
-function dupTx() { Object.assign(fm, { id: undefined, d: today(), cr: undefined, rec: undefined, byName: undefined, rev: undefined, c0: undefined, photo: '', cmt: [] }); drawForm(); toast('Copia lista con fecha de hoy: revisa y guarda.'); }
+function dupTx() { Object.assign(fm, { id: undefined, d: today(), cr: undefined, rec: undefined, byName: undefined, rev: undefined, c0: undefined, photos: [], cmt: [] }); drawForm(); toast('Copia lista con fecha de hoy: revisa y guarda.'); }
 function parseQuickTx(raw) {
   let s = String(raw || '').trim(); if (!s) return;
   const numM = s.match(/(\d+(?:[.,]\d{1,2})?)/);
@@ -128,31 +128,64 @@ function addFmCmt() {
   drawForm();
 }
 function fmPhoto(inp) {
-  const file = inp && inp.files && inp.files[0]; if (!file) return;
-  const r = new FileReader();
-  r.onload = () => {
-    const img = new Image();
-    img.onload = () => {
-      const max = 720, sc = Math.min(1, max / Math.max(img.width, img.height));
-      const cv = document.createElement('canvas'); cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
-      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-      let d = cv.toDataURL('image/webp', 0.72);
-      if (!d.startsWith('data:image/webp') || d.length > 260000) d = cv.toDataURL('image/jpeg', 0.72);
-      if (d.length > 300000) return fail('La foto es muy pesada incluso comprimida.');
-      fm.photo = d; drawForm(); toast('Recibo adjuntado', { kind: 'ok' });
+  const files = [...(inp && inp.files || [])].slice(0, 4 - (fm.photos || []).length); if (!files.length) return;
+  files.forEach(file => {
+    const r = new FileReader();
+    r.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const max = 800, sc = Math.min(1, max / Math.max(img.width, img.height));
+        const cv = document.createElement('canvas'); cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc);
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        let d = cv.toDataURL('image/webp', 0.72);
+        if (!d.startsWith('data:image/webp') || d.length > 260000) d = cv.toDataURL('image/jpeg', 0.72);
+        if (d.length > 300000) return fail('Una foto quedó muy pesada incluso comprimida.');
+        fm.photos = [...(fm.photos || []), d].slice(0, 4); drawForm(); toast('Recibo adjuntado', { kind: 'ok' });
+      };
+      img.onerror = () => fail('No se pudo leer esa foto.');
+      img.src = r.result;
     };
-    img.onerror = () => fail('No se pudo leer esa foto.');
-    img.src = r.result;
-  };
-  r.readAsDataURL(file); inp.value = '';
+    r.readAsDataURL(file);
+  });
+  inp.value = '';
 }
-function viewPhoto(src) {
-  if (!src) return;
+function viewPhoto(idx) {
+  const list = fm.photos || []; if (!list.length) return;
+  let i = typeof idx == 'number' ? idx : 0;
   const ov = document.createElement('div');
-  ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.86);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px';
-  ov.innerHTML = `<img src="${src}" style="max-width:100%;max-height:84vh;border-radius:12px;object-fit:contain"><button type="button" style="margin-top:12px;padding:10px 22px;border-radius:99px;border:0;background:#fff;color:#111;font-weight:700;cursor:pointer">Cerrar</button>`;
-  ov.onclick = () => ov.remove();
-  document.body.appendChild(ov);
+  ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.9);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px';
+  const show = () => {
+    ov.innerHTML = `<img src="${list[i]}" style="max-width:100%;max-height:78vh;border-radius:12px;object-fit:contain">
+<div style="display:flex;gap:10px;margin-top:12px;align-items:center">${list.length > 1 ? `<button type="button" id="vp-p" style="padding:8px 16px;border-radius:99px;border:0;background:#fff;color:#111;font-weight:700">◀</button><span style="color:#fff;font-size:13px">${i + 1} / ${list.length}</span><button type="button" id="vp-n" style="padding:8px 16px;border-radius:99px;border:0;background:#fff;color:#111;font-weight:700">▶</button>` : ''}<button type="button" id="vp-c" style="padding:8px 20px;border-radius:99px;border:0;background:#fff;color:#111;font-weight:700">Cerrar</button></div>`;
+    if (ov.querySelector('#vp-p')) ov.querySelector('#vp-p').onclick = e => { e.stopPropagation(); i = (i - 1 + list.length) % list.length; show(); };
+    if (ov.querySelector('#vp-n')) ov.querySelector('#vp-n').onclick = e => { e.stopPropagation(); i = (i + 1) % list.length; show(); };
+    ov.querySelector('#vp-c').onclick = () => ov.remove();
+  };
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  show(); document.body.appendChild(ov);
+}
+async function ocrReceipts() {
+  const list = fm.photos || []; if (!list.length) return;
+  const btn = $('ocr-btn'); if (btn) { btn.disabled = true; btn.textContent = 'Leyendo…'; }
+  try {
+    if (!window.Tesseract) {
+      await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'; s.onload = res; s.onerror = () => rej(new Error('Se necesita internet para cargar el lector la primera vez.')); document.head.appendChild(s); });
+    }
+    let full = '';
+    for (const img of list) { const out = await window.Tesseract.recognize(img, 'spa+eng'); full += '\n' + (out && out.data && out.data.text || ''); }
+    const lines = full.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const totLine = lines.slice().reverse().find(l => /(total|neto|pagar|importe|monto)/i.test(l) && /\d+[.,]\d{2}/.test(l));
+    const nums = (totLine || full).match(/\d{1,3}(?:[.,]\d{3})*[.,]\d{2}/g) || [];
+    const vals = nums.map(n => parseFloat(n.replace(/[.,](?=\d{3}\b)/g, '').replace(',', '.'))).filter(n => n > 0 && n < 1e7);
+    if (vals.length) fm.a = String(totLine ? vals[vals.length - 1] : Math.max(...vals));
+    const dm = full.match(/(\d{2})[\/\-](\d{2})[\/\-](20\d{2})/);
+    if (dm) fm.d = `${dm[3]}-${dm[2]}-${dm[1]}`;
+    const merch = lines.find(l => l.length >= 3 && /[a-zA-Z]{3}/.test(l) && !/rnc|ncf|fecha|caja|factura|recibo|total|itbis/i.test(l));
+    if (merch && !fm.sub) fm.sub = merch.slice(0, 45);
+    const r = matchRule((fm.sub || '') + ' ' + full, fm.t); if (r && !fm.cTouched) { fm.c = r.c; fm.ruleHit = r.m; }
+    drawForm(); toast(vals.length ? 'Recibo leído: revisa monto y fecha' : 'No encontré un total claro, revisa los datos', { kind: vals.length ? 'ok' : '' });
+  } catch (e) { fail(e.message || 'No se pudo leer el recibo.'); }
+  finally { if ($('ocr-btn')) { $('ocr-btn').disabled = false; $('ocr-btn').innerHTML = '<i class="icon-wand-sparkles"></i> Leer recibo'; } }
 }
 async function sv(e) {
   e.preventDefault(); const f = fm, a = parseFloat(f.a), r = f.cu == 'DOP' ? 1 : parseFloat(f.r);
@@ -168,14 +201,38 @@ async function sv(e) {
   if (f.t == 'e' && !(await enoughOrAsk(ac, aa, f.d, f.id))) return false;
   const o = { id: f.id, t: f.t, d: f.d, c: f.c, sub: (f.sub || '').trim(), w: f.w, accId: f.accId, a, cu: f.cu, r, v, aa: round2(aa), n: f.n.trim(), cr: f.cr };
   if ((f.tags || []).length) o.tags = [...new Set(f.tags.map(tagClean).filter(Boolean))]; if (f.grp) o.grp = f.grp;
-  if (f.photo) o.photo = f.photo;
+  if ((f.photos || []).length) o.photos = f.photos.slice(0, 4);
   if ((f.cmt || []).length) o.cmt = f.cmt;
   if (f.rec) o.rec = f.rec; if (f.byName) o.byName = f.byName;
   if (f.t == 'e' && f.split && f.split != 'for:' + f.w) o.split = f.split;
   rememberLast({ accId: f.accId, cu: f.cu, w: f.w });
   // guardar = revisado (si venía de una importación)
-  const isNew = !f.id; saveTx(o); dlg.close(); toast(isNew ? 'Movimiento guardado' : 'Cambios guardados', { kind: 'ok' });
+  const isNew = !f.id; saveTx(o); dlg.close();
+  if (isNew && o.t == 'i' && activeGoals().length) toast('Ingreso guardado', { kind: 'ok', action: 'Repartir a metas', ms: 9000, onAction: () => openSalarySplit(o.v, o.accId, o.w) });
+  else toast(isNew ? 'Movimiento guardado' : 'Cambios guardados', { kind: 'ok' });
   if (!isNew && f.c0 && f.c0 != o.c && o.sub) offerRecat(o, f.c0);
+  return false;
+}
+function openSalarySplit(incAmt, accId, who) {
+  const gs = activeGoals(); if (!gs.length) return;
+  const rows = gs.map(g => {
+    const sug = g.plan && +g.plan.amt > 0 ? +g.plan.amt : round2(Math.min(incAmt * 0.1, Math.max(0, g.target - goalProgress(g).saved)));
+    return `<div class="row"><div><b>${esc(g.name)}</b><small>${money(goalProgress(g).saved)} de ${money(g.target)}</small></div><input type="number" inputmode="decimal" min="0" step="0.01" class="sp-in" data-id="${g.id}" value="${sug || ''}" placeholder="0.00" style="width:120px"></div>`;
+  }).join('');
+  dlg.innerHTML = `<form onsubmit="return svSalarySplit(event,'${accId}','${esc(who || '')}')"><h2><i class="icon-sparkles"></i> Repartir ingreso a metas</h2>
+<p class="mini" style="margin:0 0 8px">Ingreso de <b>${money(incAmt)}</b>. Ajusta cuánto quieres apartar hoy a cada meta:</p>
+${rows}
+<div class="seg" style="margin-top:12px"><button type="button" onclick="dlg.close()">Ahora no</button><button class="p">Apartar</button></div></form>`;
+  dlgShow();
+}
+function svSalarySplit(e, accId, who) {
+  e.preventDefault();
+  const ins = [...dlg.querySelectorAll('.sp-in')], items = [];
+  ins.forEach(el => { const v = parseFloat(el.value); if (v > 0) items.push({ goalId: el.dataset.id, v }); });
+  if (!items.length) return fail('Escribe al menos un monto.');
+  const td = today();
+  items.forEach(it => saveTx({ t: 'g', d: td, goalId: it.goalId, accId, w: who || defaultWho(), a: it.v, cu: 'DOP', r: 1, v: it.v, aa: it.v, n: 'Reparto de ingreso' }));
+  dlg.close(); toast(`${items.length} aporte(s) guardado(s)`, { kind: 'ok' });
   return false;
 }
 
@@ -631,7 +688,7 @@ function svSettle(e) {
 let ce = {};
 function openCatEdit(t, n) {
   const c = cfg.cats.find(x => x.t == t && x.n == n);
-  ce = { t, old: c ? c.n : null, n: c ? c.n : '', icon: c ? c.icon : 'tag', subs: [...((cfg.subs || {})[n] || [])] };
+  ce = { t, old: c ? c.n : null, n: c ? c.n : '', icon: c ? c.icon : 'tag', subs: [...((cfg.subs || {})[n] || [])], split: ((cfg.catSplits || {})[n] || '') };
   drawCatEdit();
 }
 function drawCatEdit() {
@@ -643,6 +700,7 @@ ${f.old && used ? `<p class="mini" style="margin:0">Si cambias el nombre, se act
 <small class="mut">Subcategorías (opcional): aparecen como botones al anotar</small>
 <div class="tags" style="margin:0">${f.subs.map((s, i) => `<button type="button" onclick="ce.subs.splice(${i},1);drawCatEdit()">${esc(s)} <i class="icon-x"></i></button>`).join('') || '<small class="mut">Ninguna</small>'}</div>
 <div class="add"><input id="subin" placeholder="Ej: Supermercado, Restaurantes…" onkeydown="if(event.key=='Enter'){event.preventDefault();addSub()}"><button type="button" onclick="addSub()">Agregar</button></div>
+${f.t == 'e' && cfg.people.length > 1 ? `<div><small class="mut">División por defecto en pareja</small><div class="chips" style="margin-top:4px">${[['', 'Personal'], ['half', 'Siempre compartido']].map(([v, l]) => `<button type="button" class="${f.split == v ? 'on' : ''}" onclick="ce.split='${v}';drawCatEdit()">${l}</button>`).join('')}</div></div>` : ''}
 ${footer(f.old, `delCat()`)}</form>`;
   dlgShow();
 }
@@ -664,6 +722,9 @@ function svCat(e) {
     }
   } else c.cats.push({ n, t: f.t, icon: f.icon });
   if (f.subs.length) c.subs[n] = f.subs; else delete c.subs[n];
+  c.catSplits = c.catSplits || {};
+  if (f.old && n != f.old) delete c.catSplits[f.old];
+  if (f.t == 'e' && f.split) c.catSplits[n] = f.split; else delete c.catSplits[n];
   saveCfg(c); dlg.close(); toast('Categoría guardada', { kind: 'ok' }); return false;
 }
 async function delCat() { dlg.close(); await rm(ce.t == 'i' ? 'ci' : 'ce', ce.old); }

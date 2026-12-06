@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['ui.js'] = '10.7.0';
+(window.__V = window.__V || {})['ui.js'] = '11.1.0';
 /* Mis finanzas — utilidades de interfaz, acciones (guardar/borrar) y navegación. */
 const dlg = document.getElementById('dlg');
 const $ = id => document.getElementById(id);
@@ -283,3 +283,23 @@ function confetti() {
   box.innerHTML = [...Array(36)].map((_, i) => `<i style="--x:${Math.round(Math.random() * 100)}vw;--dx:${Math.round(Math.random() * 160 - 80)}px;--r:${Math.round(Math.random() * 720 - 360)}deg;--d:${(Math.random() * 0.35).toFixed(2)}s;--t:${(1.3 + Math.random() * 0.9).toFixed(2)}s;background:${cols[i % cols.length]}"></i>`).join('');
   document.body.appendChild(box); setTimeout(() => box.remove(), 2600);
 }
+
+// ============ gestos táctiles (volver desde el borde y deslizar movimiento) ============
+(() => {
+  let sx = 0, sy = 0, row = null;
+  document.addEventListener('touchstart', e => {
+    const t = e.touches && e.touches[0]; if (!t) return;
+    sx = t.clientX; sy = t.clientY;
+    row = e.target && e.target.closest ? e.target.closest('.row[data-txid]') : null;
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    const t = e.changedTouches && e.changedTouches[0]; if (!t) return;
+    const dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dy) > 45) return;
+    if (sx < 26 && dx > 75 && !dlg.open && !$('ask').open && tab != 'home') { history.back(); return; }
+    if (row && dx < -90) {
+      const id = row.dataset.txid; row = null;
+      if (id && typeof delTx == 'function') ask('¿Mover este movimiento a la papelera?', { title: 'Borrar movimiento', ok: 'Borrar', danger: true }).then(ok => { if (ok) delTx(id); });
+    }
+  }, { passive: true });
+})();

@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['iconos.js'] = '10.7.0';
+(window.__V = window.__V || {})['iconos.js'] = '11.1.0';
 /* Mis finanzas — Temas de íconos. Cada tema tiene un equivalente para TODOS los íconos de la app
    (lo revisa herramientas/temas_iconos.py). Lineal viene dentro de css/app.css; los demás se cargan
    solo si los eliges (css/iconos-<tema>.css). Todo se guarda solo en este teléfono, como la paleta. */
@@ -9,6 +9,10 @@ const ICON_THEMES = {
   relleno: { name: 'Relleno', desc: 'Sólido, con más peso' },
   duotono: { name: 'Duotono', desc: 'Dos tonos' },
   material: { name: 'Material', desc: 'Estilo Google' },
+  glass: { name: 'Glass 3D', desc: 'Vidrio y volumen' },
+  neon: { name: 'Neón Cyber', desc: 'Bordes luminosos' },
+  starwars: { name: 'Star Wars', desc: 'Sagas I–VI' },
+  startrek: { name: 'Star Trek', desc: 'Flota Estelar' },
 };
 const ICON_SAMPLE = ['wallet', 'piggy-bank', 'shopping-cart', 'home', 'heart-pulse'];
 const icGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } };

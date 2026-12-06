@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['core.js'] = '10.7.0';
+(window.__V = window.__V || {})['core.js'] = '11.1.0';
 /* Mis finanzas — núcleo: utilidades, estado, almacenamiento y cálculos.
    Los demás scripts (views.js, sync-ui.js) comparten estas variables globales. */
 
@@ -54,7 +54,7 @@ const addMonths = (ym, k) => { const d = new Date(Date.UTC(+ym.slice(0, 4), +ym.
 const monthEnd = ym => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).toISOString().slice(0, 10);
 
 // ============ íconos y colores ============
-const ICONS = ['home', 'utensils-crossed', 'car', 'heart-pulse', 'graduation-cap', 'plug-zap', 'clapperboard', 'shirt', 'credit-card', 'piggy-bank', 'briefcase', 'trending-up', 'gift', 'shopping-cart', 'dumbbell', 'plane', 'dog', 'baby', 'wrench', 'phone', 'wifi', 'book-open', 'coffee', 'beer', 'music', 'film', 'gamepad-2', 'scissors', 'stethoscope', 'pill', 'fuel', 'bus', 'train', 'bike', 'sofa', 'lightbulb', 'droplet', 'shield', 'landmark', 'wallet', 'banknote', 'receipt', 'tag'];
+const ICONS = ['home', 'utensils-crossed', 'car', 'heart-pulse', 'graduation-cap', 'plug-zap', 'clapperboard', 'shirt', 'credit-card', 'piggy-bank', 'briefcase', 'trending-up', 'gift', 'shopping-cart', 'dumbbell', 'plane', 'dog', 'baby', 'wrench', 'phone', 'wifi', 'book-open', 'coffee', 'beer', 'music', 'film', 'gamepad-2', 'scissors', 'stethoscope', 'pill', 'fuel', 'bus', 'train', 'bike', 'sofa', 'lightbulb', 'droplet', 'shield', 'landmark', 'wallet', 'banknote', 'receipt', 'tag', 'building', 'gem', 'mountain', 'snowflake', 'map-pin', 'target', 'sparkles', 'zap', 'hand-coins', 'calculator', 'pie-chart', 'bar-chart-3', 'chart-line', 'users', 'user', 'calendar-days', 'clock', 'bell', 'percent', 'lock', 'flag'];
 const acctIcon = type => ({ 'Efectivo': 'wallet', 'Cuenta de ahorro': 'piggy-bank', 'Cuenta corriente': 'landmark', 'Tarjeta de crédito': 'credit-card', 'Línea de crédito': 'banknote', 'Préstamo': 'hand-coins' }[type] || 'wallet');
 const ACCENTS = ['blue', 'pink', 'yellow', 'purple'];
 function accentFor(name) { let h = 0; for (const c of String(name || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return ACCENTS[h % 4]; }
@@ -99,7 +99,9 @@ function cleanTx(x) {
   if (x.split != null && !(x.split == 'half' || /^for:/.test(String(x.split)))) delete o.split;
   for (const k of ['accId', 'accIdTo', 'goalId', 'home', 'debtId']) if (o[k] != null && !ID_RE.test(String(o[k]))) o[k] = null;
   if (x.tags != null) o.tags = (Array.isArray(x.tags) ? x.tags : []).map(String).filter(Boolean).slice(0, 10);
-  if (typeof x.photo == 'string' && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]{10,320000}$/.test(x.photo)) o.photo = x.photo; else delete o.photo;
+  const okImg = s => typeof s == 'string' && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]{10,320000}$/.test(s);
+  if (Array.isArray(x.photos)) { o.photos = x.photos.filter(okImg).slice(0, 4); if (!o.photos.length) delete o.photos; } else delete o.photos;
+  if (okImg(x.photo)) { if (!o.photos) o.photos = [x.photo]; delete o.photo; } else delete o.photo;
   if (Array.isArray(x.cmt)) o.cmt = x.cmt.filter(m => m && typeof m == 'object' && m.t).map(m => ({ w: String(m.w || '').slice(0, 40), t: String(m.t).trim().slice(0, 300), d: num(m.d) || Date.now() })).filter(m => m.t).slice(0, 30); else delete o.cmt;
   return o;
 }

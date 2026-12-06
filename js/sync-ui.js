@@ -1,7 +1,7 @@
 'use strict';
-(window.__V = window.__V || {})['sync-ui.js'] = '10.7.0';
+(window.__V = window.__V || {})['sync-ui.js'] = '11.1.0';
 /* Mis finanzas — interfaz de la nube, aplicación de cambios remotos y arranque. */
-const APP_VERSION = '10.7.0';
+const APP_VERSION = '11.1.0';
 const KIND_KEY = { tx: 'txs', acc: 'accs', adj: 'adjs', rec: 'recs', goal: 'goals', debt: 'debts', asset: 'assets' };
 const strip = o => JSON.parse(JSON.stringify(o)); // Firestore no acepta "undefined"
 
@@ -103,7 +103,8 @@ function cloudSection() {
   if (!C.hid) return `<div class="card">${head}<p class="mini" style="margin:0 0 8px">Conectado como <b>${esc(C.user)}</b>. Crea un hogar (la primera persona) o únete al de tu pareja con su código.</p>${err}${nameRow}
 <button class="p" style="margin-top:10px;width:100%" onclick="cloudCreate()">Crear hogar con mis datos</button>
 <div class="add" style="margin-top:10px"><input id="hcode" placeholder="Código, ej: K7P2-9QXM" autocapitalize="characters" autocorrect="off"><button onclick="cloudJoin()">Unirme</button></div>
-<button class="link" style="margin-top:6px" onclick="window.Cloud.signOut()">Cerrar sesión</button></div>`;
+<button class="link" style="margin-top:6px" onclick="window.Cloud.signOut()">Cerrar sesión</button>
+<button class="link d" style="margin-top:4px" onclick="window.Cloud.deleteAccount()">Eliminar mi cuenta y datos</button></div>`;
   const members = (C.members || []).map(uid => { const n = (C.names || {})[uid] || {}; return `<div class="row"><div class="circ tint" style="--c:var(--${accentFor(n.name || uid)})"><i class="icon-user"></i></div><div><b>${esc(n.name || 'Sin nombre')}${uid == C.uid ? ' ' + pill('tú') : ''}</b><small>${esc(n.email || '')}</small></div>${uid != C.uid ? `<button class="d" onclick="cloudKick('${esc(uid)}')">Sacar</button>` : ''}</div>`; }).join('');
   const code = C.joinCode || C.hid, legacy = !C.joinCode;
   return `<div class="card">${head}<p style="margin:0 0 6px">${syncBadge()}</p><p class="mini" style="margin:0 0 10px">Conectado como <b>${esc(C.user)}</b>. Los cambios llegan a los demás teléfonos al instante; sin internet se envían cuando vuelva.</p>${err}
@@ -112,7 +113,7 @@ ${nameRow}
 <p class="mini" style="margin:12px 0 4px">Código para invitar (compártelo solo con quien quieras agregar):</p><div class="code">${esc(code)}</div>
 ${legacy ? '<p class="warnline" style="margin-top:6px">Este es el código antiguo y no se puede cambiar. Genera uno nuevo: el antiguo dejará de servir.</p>' : ''}
 <div class="add" style="margin-top:8px;flex-wrap:wrap"><button onclick="copyText(window.Cloud.joinCode||window.Cloud.hid,'Código copiado')"><i class="icon-copy"></i> Copiar</button><button onclick="cloudRegen()"><i class="icon-refresh"></i> Código nuevo</button></div>
-<div class="add" style="margin-top:8px;flex-wrap:wrap"><button class="link" onclick="cloudLeave()">Salir del hogar</button><button class="link" onclick="window.Cloud.signOut()">Cerrar sesión</button></div></div>`;
+<div class="add" style="margin-top:8px;flex-wrap:wrap"><button class="link" onclick="cloudLeave()">Salir del hogar</button><button class="link" onclick="window.Cloud.signOut()">Cerrar sesión</button><button class="link d" onclick="window.Cloud.deleteAccount()">Eliminar mi cuenta</button></div></div>`;
 }
 function copyText(t, msg) { try { navigator.clipboard.writeText(t).then(() => toast(msg, { kind: 'ok' }), () => prompt('Copia este texto:', t)); } catch (e) { prompt('Copia este texto:', t); } }
 async function cloudGoogle() { await window.Cloud.signInWithGoogle(); }
