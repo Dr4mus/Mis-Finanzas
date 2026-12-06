@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['lock.js'] = '10.3.0';
+(window.__V = window.__V || {})['lock.js'] = '10.4.0';
 /* Mis finanzas — bloqueo con PIN y Face ID / huella (WebAuthn del propio teléfono).
    Es un bloqueo local de la app en este teléfono; los datos de la nube además requieren tu cuenta. */
 const LOCK = { key: 'fin_pin', bio: 'fin_bio', after: 'fin_lock_after' };
@@ -29,7 +29,7 @@ function autoBio() {
 }
 function drawLock(msg, shake) {
   const c = lockCfg(), L = c ? c.len : 4;
-  $('lock').innerHTML = `<img src="icons/escudo.webp" alt=""><h2>Mis finanzas</h2>
+  $('lock').innerHTML = `<img src="${typeof crestSrc == 'function' ? crestSrc() : 'icons/escudo.webp'}" alt=""><h2>Mis finanzas</h2>
 <p class="mut" style="margin:0;min-height:20px">${msg || (bioId() ? 'Usa Face ID / huella o escribe tu PIN' : 'Escribe tu PIN')}</p>
 ${bioId() ? `<button class="p biobtn" onclick="bioUnlock()"><i class="icon-scan-face"></i> Desbloquear con Face ID / huella</button>` : ''}
 <div class="dots${shake ? ' shake' : ''}">${[...Array(L)].map((_, i) => `<span class="${i < lockEntry.length ? 'f' : ''}"></span>`).join('')}</div>

@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['screens.js'] = '10.3.0';
+(window.__V = window.__V || {})['screens.js'] = '10.4.0';
 /* Mis finanzas — pantallas. */
 let repYm = today().slice(0, 7);
 const bar = (pct, col) => `<div class="bar"><div style="width:${Math.max(0, Math.min(100, pct))}%;background:${col}"></div></div>`;
@@ -207,7 +207,7 @@ ${approx ? `<small class="hx">* Todo convertido a pesos${nw.missing.length ? ' (
   };
   const body = homeLayout().filter(c => c.on && cards[c.id]).map(c => { try { return cards[c.id](); } catch (e) { console.error(e); return `<div class="card"><p class="warnline" style="margin:0">No se pudo mostrar esta tarjeta: ${esc(e.message)}</p></div>`; } }).join('');
   const f0 = new Date(td + 'T12:00:00').toLocaleDateString('es-DO', { weekday: 'long', day: 'numeric', month: 'long' }), fecha = f0[0].toUpperCase() + f0.slice(1);
-  app.innerHTML = `<div class="top"><span class="hello"><img class="crest-sm" src="icons/escudo-mini.webp" alt=""><span><b>${me ? 'Hola, ' + esc(me) : 'Inicio'}</b><small>${fecha}</small></span></span><div class="tools">${syncBadge()}${eyeBtn()}</div></div>
+  app.innerHTML = `<div class="top"><span class="hello"><img class="crest-sm" src="${crestSrc(true)}" alt=""><span><b>${me ? 'Hola, ' + esc(me) : 'Inicio'}</b><small>${fecha}</small></span></span><div class="tools">${syncBadge()}${eyeBtn()}</div></div>
 ${body}
 <button class="link homeedit" onclick="openHomeEdit()"><i class="icon-sliders"></i> Personalizar Inicio</button>`;
 }
@@ -440,10 +440,10 @@ function svBudCat(e) {
 
 // ============ Más ============
 function renderMore(app) {
-  const pend = pendingRecurring().length, st = settlements(), ds = debtSummary(), nb = (MARCA && MARCA.nombre) || '';
+  const pend = pendingRecurring().length, st = settlements(), ds = debtSummary(), nb = brandName();
   const tile = (t, ic, title, sub, badge, c) => `<button class="tile" onclick="${t.includes('(') ? t : `go('${t}')`}"><div class="circ tint" style="--c:var(--${c || 'brand'})"><i class="icon-${ic}"></i>${badge ? `<span class="badge">${badge}</span>` : ''}</div><div><b>${title}</b>${sub ? `<span class="tsub">${sub}</span>` : ''}</div></button>`;
   app.innerHTML = `${head('Más')}
-<div class="mhead"><img src="icons/escudo.webp" alt="${esc(nb ? 'Escudo ' + nb : 'Escudo')}" loading="lazy"><div><b>${nb ? 'Familia ' + esc(nb) : 'Mis finanzas'}</b><small>Mis finanzas · versión ${APP_VERSION}</small></div></div>
+<div class="mhead"><img src="${crestSrc()}" alt="${esc(nb ? 'Escudo ' + nb : 'Escudo')}" loading="lazy"><div><b>${nb || 'Mis finanzas'}</b><small>Mis finanzas · versión ${APP_VERSION}</small></div></div>
 <h3 class="grph">Tu dinero</h3><div class="tiles">
 ${tile('bud', 'pie-chart', 'Presupuesto', '', 0, 'brand')}
 ${tile('plan', 'calendar-days', 'Planificar', '', 0, 'blue')}
@@ -553,14 +553,17 @@ function renderSet(app) {
   if (!sec) {
     app.innerHTML = `${head('Ajustes', true)}<div class="card list">${SET_SECTIONS.map(([k, ic, t, d]) => `<button class="lrow" onclick="setSub='${k}';render();scrollTo(0,0)">${circ(t, ic)}<div><b>${t}</b><small>${esc(d())}</small></div><i class="icon-chevron-right mut"></i></button>`).join('')}</div>
 <div class="add" style="flex-wrap:wrap;justify-content:center"><button class="link" onclick="wz={step:0,force:true};go('welcome')"><i class="icon-sparkles"></i> Ver la bienvenida</button></div>
-<p class="mini" style="text-align:center">Mis finanzas${MARCA.nombre ? ' · ' + esc(MARCA.nombre) : ''} · versión ${APP_VERSION}</p>`;
+<p class="mini" style="text-align:center">Mis finanzas${brandName() ? ' · ' + esc(brandName()) : ''} · versión ${APP_VERSION}</p>`;
     return;
   }
   const me = myPerson(), back = `<button class="back" onclick="setSub='';render()"><i class="icon-chevron-left"></i> Ajustes</button><div class="top"><h1>${sec[2]}</h1><div class="tools">${syncBadge()}${eyeBtn()}</div></div>`;
   const body = {
     nube: () => cloudSection(),
     seguridad: () => securitySection(),
-    apariencia: () => `<div class="card"><h2><i class="icon-palette"></i> Paleta de colores</h2><p class="mini" style="margin:0 0 6px">Solo en este teléfono.</p>
+    apariencia: () => `<div class="card"><h2><i class="icon-shield"></i> Emblema y nombre</h2><p class="mini" style="margin:0 0 8px">Personaliza el escudo o logo y el nombre de tu espacio. Solo tú (y tu hogar) lo ven.</p>
+<div class="row" style="gap:12px;align-items:center"><img src="${crestSrc()}" alt="" style="width:52px;height:52px;border-radius:14px;object-fit:contain;background:var(--soft);padding:4px"><div class="add" style="flex:1;flex-wrap:wrap"><label class="p" style="display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:10px;cursor:pointer;font-size:14px;font-weight:600;background:var(--brand);color:var(--brand-ink)"><i class="icon-file-up"></i> Subir emblema<input type="file" accept="image/*" style="display:none" onchange="uploadCrest(this)"></label>${cfg.crest ? `<button type="button" onclick="clearCrest()">Quitar</button>` : ''}</div></div>
+<label style="margin-top:10px">Nombre de tu familia o espacio<div class="add"><input id="hname" value="${esc(cfg.homeName || '')}" placeholder="Ej: Familia Pérez" maxlength="40"><button onclick="saveHomeName($('hname').value)">Guardar</button></div></label></div>
+<div class="card"><h2><i class="icon-palette"></i> Paleta de colores</h2><p class="mini" style="margin:0 0 6px">Solo en este teléfono.</p>
 <div class="palgrid">${Object.entries(PALETTES).map(([id, p]) => `<button type="button" class="${palette == id ? 'on' : ''}" onclick="setPalette('${id}')"><span class="sw">${p.sw.map(c => `<span style="background:${c}"></span>`).join('')}</span>${esc(p.name)}</button>`).join('')}</div></div>
 ${iconThemeHTML()}
 <div class="card"><h2><i class="icon-sun"></i> Modo</h2><div class="seg sm">

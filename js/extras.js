@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['extras.js'] = '10.3.0';
+(window.__V = window.__V || {})['extras.js'] = '10.4.0';
 /* Mis finanzas — atajos, Inicio personalizable, bienvenida, papelera y recordatorio de respaldo. */
 
 // ============ atajos de movimientos frecuentes ============
@@ -166,11 +166,12 @@ function renderWelcome(app) {
   const N = 5, dots = `<div class="wdots">${[...Array(N)].map((_, i) => `<i class="${i == wz.step ? 'on' : i < wz.step ? 'done' : ''}"></i>`).join('')}</div>`;
   const back = wz.step ? `<button type="button" onclick="wz.step--;render()">Atrás</button>` : '';
   let body = '';
-  if (wz.step == 0) body = `<img class="wcrest" src="icons/escudo.webp" alt=""><h1>¡Te damos la bienvenida a Mis finanzas!</h1>
+  if (wz.step == 0) body = `<img class="wcrest" src="${crestSrc()}" alt=""><h1>¡Te damos la bienvenida a Mis finanzas!</h1>
 <p>Lleva tus cuentas, gastos, presupuesto y metas, solo o en pareja. Te ayudamos a dejarla lista en un minuto.</p>
 <div class="wlist"><div><i class="icon-wallet"></i><span>Anota ingresos y gastos en segundos</span></div><div><i class="icon-calendar-days"></i><span>Te avisa de facturas y pagos de tarjeta</span></div><div><i class="icon-target"></i><span>Ahorra para tus metas</span></div></div>
 <button class="p big" onclick="wz.step=1;render()">Empezar</button>
-<button onclick="endWelcome('set')">Me voy a unir al hogar de mi pareja</button>
+${window.Cloud && window.Cloud.enabled ? `<button type="button" onclick="wzGoogle()">Entrar con Google</button>` : ''}
+<button onclick="endWelcome('set')">${window.Cloud && window.Cloud.enabled ? 'Ya tengo cuenta o código de hogar' : 'Me voy a unir al hogar de mi pareja'}</button>
 <button class="link" onclick="endWelcome()">Saltar</button>`;
   else if (wz.step == 1) body = `<h1>¿Cómo te llamas?</h1><p class="mut">Tu nombre aparece en “Quién” al anotar.</p>
 <label>Tu nombre<input id="wz-me" value="${esc(wz.me || '')}" autocomplete="given-name" placeholder="Ej: Ana"></label>
@@ -189,8 +190,14 @@ function renderWelcome(app) {
   else body = `<h1>¡Todo listo!</h1>
 <div class="wlist"><div><i class="icon-plus"></i><span>Toca el botón <b>+</b> de abajo para anotar un gasto o ingreso.</span></div><div><i class="icon-zap"></i><span>Crea <b>atajos</b> para lo que anotas seguido.</span></div><div><i class="icon-repeat"></i><span>Pon tu salario y facturas en <b>Más → Recurrentes</b>.</span></div><div><i class="icon-lock"></i><span>Protege la app con PIN o Face ID en <b>Ajustes</b>.</span></div></div>
 ${window.Cloud && window.Cloud.enabled ? `<p class="mini">Para tener tus datos respaldados en la nube y compartirlos con tu pareja: <b>Más → Ajustes → Nube y hogar</b>.</p>` : `<p class="mini">Por ahora todo se guarda en este teléfono. Para respaldar en la nube y compartir con tu pareja, sigue la parte “Firebase” de la guía PDF.</p>`}
-<button class="p big" onclick="endWelcome()">Ir a Inicio</button>${window.Cloud && window.Cloud.enabled ? `<button onclick="endWelcome('set')">Configurar la nube ahora</button>` : ''}`;
+<button class="p big" onclick="endWelcome()">Ir a Inicio</button>${window.Cloud && window.Cloud.enabled && !window.Cloud.user ? `<button type="button" onclick="wzGoogle()">Entrar con Google para respaldar</button><button onclick="endWelcome('set')">Configurar la nube con correo</button>` : window.Cloud && window.Cloud.enabled ? `<button onclick="endWelcome('set')">Ver mi nube</button>` : ''}`;
   app.innerHTML = `<div class="welcome">${dots}${body}</div>`;
+}
+async function wzGoogle() {
+  if (!window.Cloud || !window.Cloud.signInWithGoogle) return;
+  await window.Cloud.signInWithGoogle();
+  if (window.Cloud.user) endWelcome('home');
+  else if (window.Cloud.error) toast(window.Cloud.error, { kind: 'err', ms: 5000 });
 }
 function wzPeople() {
   const me = $('wz-me').value.trim(), p2 = $('wz-p2').value.trim(); wz.me = me; wz.p2 = p2;

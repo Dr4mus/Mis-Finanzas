@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['ui.js'] = '10.3.0';
+(window.__V = window.__V || {})['ui.js'] = '10.4.0';
 /* Mis finanzas — utilidades de interfaz, acciones (guardar/borrar) y navegación. */
 const dlg = document.getElementById('dlg');
 const $ = id => document.getElementById(id);
@@ -177,6 +177,32 @@ function render() {
 const PALETTES = {"original": {"name": "Original", "sw": ["#5b3fd6", "#b0447e", "#f6f4fa", "#178a5c"]}, ...(window.MARCA && window.MARCA.paleta ? { escudo: window.MARCA.paleta } : {}), "veranda": {"name": "Veranda", "sw": ["#6BB1AD", "#A7BCBD", "#EDECDB", "#E5A9A9", "#E6748E"]}, "cielo": {"name": "Cielo", "sw": ["#E2EFF6", "#B7D7EA", "#8DBEDC", "#64A4CE", "#4893C6"]}, "clasico": {"name": "Clásico", "sw": ["#4f5232", "#6b1e24", "#e2d6c3"]}, "winewood": {"name": "Winewood", "sw": ["#2A1016", "#51202C", "#6B3543", "#2F4736", "#586759"]}, "bosque": {"name": "Bosque", "sw": ["#005308", "#1C996B", "#780A39", "#F2D2CC", "#D84F7A"]}};
 // La paleta del escudo depende de la marca (js/marca.js)
 const MARCA = window.MARCA || { nombre: '', paleta: null };
+const crestSrc = mini => (typeof cfg != 'undefined' && cfg.crest) ? cfg.crest : (mini ? 'icons/escudo-mini.webp' : 'icons/escudo.webp');
+const brandName = () => (typeof cfg != 'undefined' && cfg.homeName) ? cfg.homeName : ((MARCA && MARCA.nombre) || '');
+function saveHomeName(v) { const c = deep(cfg); c.homeName = String(v || '').trim().slice(0, 40); saveCfg(c); toast('Nombre guardado', { kind: 'ok' }); }
+function clearCrest() { const c = deep(cfg); delete c.crest; saveCfg(c); toast('Emblema restaurado', { kind: 'ok' }); }
+function uploadCrest(inp) {
+  const f = inp && inp.files && inp.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const sz = 256, cv = document.createElement('canvas'); cv.width = sz; cv.height = sz;
+      const ctx = cv.getContext('2d'), sc = Math.min(sz / img.width, sz / img.height);
+      const w = img.width * sc, h = img.height * sc;
+      ctx.drawImage(img, (sz - w) / 2, (sz - h) / 2, w, h);
+      let d = cv.toDataURL('image/webp', 0.85);
+      if (!d.startsWith('data:image/webp')) d = cv.toDataURL('image/png');
+      if (d.length > 200000) d = cv.toDataURL('image/jpeg', 0.78);
+      if (d.length > 220000) return fail('La imagen es muy pesada. Usa una más sencilla.');
+      const c = deep(cfg); c.crest = d; saveCfg(c); toast('Emblema guardado', { kind: 'ok' });
+    };
+    img.onerror = () => fail('No se pudo leer esa imagen.');
+    img.src = r.result;
+  };
+  r.readAsDataURL(f);
+  inp.value = '';
+}
 let palette = 'original'; try { palette = localStorage.getItem('fin_palette') || 'original'; } catch (e) { }
 if (!PALETTES[palette]) palette = 'original';
 function setPalette(id) { if (!PALETTES[id]) return; palette = id; try { localStorage.setItem('fin_palette', id); } catch (e) { } applyTheme(); render(); toast('Paleta: ' + PALETTES[id].name, { kind: 'ok' }); }

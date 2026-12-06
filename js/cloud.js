@@ -1,4 +1,4 @@
-(window.__V = window.__V || {})['cloud.js'] = '10.3.0';
+(window.__V = window.__V || {})['cloud.js'] = '10.4.0';
 /* Mis finanzas — sincronización con Firebase (Auth + Firestore).
    Solo se activa si js/config.js tiene la configuración de tu proyecto. */
 // Acepta window.FIREBASE_CONFIG = {...} o el bloque tal cual lo da Firebase: const firebaseConfig = {...};
@@ -13,16 +13,19 @@ const ERR = {
   'auth/invalid-credential': 'Correo o contraseña incorrectos.', 'auth/wrong-password': 'Correo o contraseña incorrectos.', 'auth/user-not-found': 'No hay cuenta con ese correo. Toca “Crear cuenta”.',
   'auth/email-already-in-use': 'Ese correo ya tiene cuenta. Toca “Entrar”.', 'auth/weak-password': 'La contraseña debe tener al menos 6 caracteres.', 'auth/invalid-email': 'Ese correo no es válido.',
   'auth/network-request-failed': 'Sin conexión a internet.', 'auth/too-many-requests': 'Demasiados intentos. Espera unos minutos.', 'unavailable': 'Sin conexión a internet.',
-  'permission-denied': 'Sin permiso. Revisa el código, o publica las reglas nuevas de firestore.rules (ver README).', 'not-found': 'Ese código de hogar no existe.', 'auth/operation-not-allowed': 'Activa “Correo/contraseña” en Firebase Authentication (ver README).'
+  'permission-denied': 'Sin permiso. Revisa el código, o publica las reglas nuevas de firestore.rules (ver README).', 'not-found': 'Ese código de hogar no existe.', 'auth/operation-not-allowed': 'Activa “Correo/contraseña” o “Google” en Firebase Authentication (ver README).',
+  'auth/popup-closed-by-user': 'Cerraste la ventana de Google antes de terminar.', 'auth/cancelled-popup-request': 'Se canceló el inicio con Google.',
+  'auth/popup-blocked': 'El navegador bloqueó la ventana de Google. Intenta de nuevo.', 'auth/unauthorized-domain': 'Este dominio no está autorizado en Firebase Authentication (Authorized domains).'
 };
 const msg = e => ERR[e && e.code] || (e && e.message) || String(e);
 
 if (C.enabled) start().catch(e => { C.ready = true; C.error = 'No se pudo iniciar la nube: ' + msg(e); notify('state'); });
 
 async function start() {
-  const fb = await import('../vendor/firebase.js?v=10.3.0');
+  const fb = await import('../vendor/firebase.js?v=10.4.0');
   const app = fb.initializeApp(conf);
-  let auth; try { auth = fb.initializeAuth(app, { persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence] }); } catch (e) { auth = fb.getAuth(app); }
+  let auth; try { auth = fb.initializeAuth(app, { persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence], popupRedirectResolver: fb.browserPopupRedirectResolver }); } catch (e) { auth = fb.getAuth(app); }
+  if (fb.getRedirectResult) fb.getRedirectResult(auth).catch(e => { if (e && e.code && e.code != 'auth/no-auth-event') { C.error = msg(e); notify('state'); } });
   let db; try { db = fb.initializeFirestore(app, { localCache: fb.persistentLocalCache({ tabManager: fb.persistentMultipleTabManager() }) }); } catch (e) { db = fb.initializeFirestore(app, {}); }
 
   let unsub = null, unsubH = null, firstSnap = true, mergeMode = null, localCfg = null;
@@ -81,12 +84,14 @@ async function start() {
     stop(); C.ready = true; C.error = ''; C.user = u ? u.email : null; C.uid = u ? u.uid : null; C.hid = null;
     if (!u) { C.myName = ''; notify('state'); return; }
     notify('state');
-    let hid = null, name = '';
-    try { const s = await fb.getDoc(fb.doc(db, 'users', u.uid)); if (s.exists()) { hid = s.data().hid || null; name = s.data().name || ''; } }
-    catch (e) { const b = lsGet(HID_KEY); if (b && b.startsWith(u.uid + ':')) hid = b.slice(u.uid.length + 1); } // sin internet: usa el último hogar
-    C.myName = name || lsGet('fin_me') || '';
+    let hid = null, name = '', hasProfile = false;
+    try { const s = await fb.getDoc(fb.doc(db, 'users', u.uid)); if (s.exists()) { hasProfile = true; hid = s.data().hid || null; name = s.data().name || ''; } }
+    catch (e) { hasProfile = true; const b = lsGet(HID_KEY); if (b && b.startsWith(u.uid + ':')) hid = b.slice(u.uid.length + 1); } // sin internet: usa el último hogar
+    C.myName = name || lsGet('fin_me') || (u.displayName ? String(u.displayName).split(/\s+/)[0] : '') || '';
     if (C.myName) lsSet('fin_me', C.myName);
-    if (hid) await bind(hid); else notify('state');
+    if (hid) await bind(hid);
+    else if (!hasProfile && navigator.onLine) await C.createHousehold({ quiet: true });
+    else notify('state');
   });
   addEventListener('online', () => setStatus(null));
   addEventListener('offline', () => setStatus(null));
@@ -94,6 +99,19 @@ async function start() {
   Object.assign(C, {
     async signIn(e, p) { C.error = ''; try { await fb.signInWithEmailAndPassword(auth, e, p); } catch (x) { C.error = msg(x); notify('state'); } },
     async signUp(e, p) { C.error = ''; try { await fb.createUserWithEmailAndPassword(auth, e, p); } catch (x) { C.error = msg(x); notify('state'); } },
+    async signInWithGoogle() {
+      C.error = '';
+      if (!navigator.onLine) { C.error = 'Sin conexión a internet.'; notify('state'); return; }
+      const prov = new fb.GoogleAuthProvider();
+      prov.setCustomParameters({ prompt: 'select_account' });
+      try { await fb.signInWithPopup(auth, prov); }
+      catch (x) {
+        if (x && (x.code == 'auth/popup-blocked' || x.code == 'auth/operation-not-supported-in-this-environment') && fb.signInWithRedirect) {
+          try { await fb.signInWithRedirect(auth, prov); return; } catch (r) { x = r; }
+        }
+        C.error = msg(x); notify('state');
+      }
+    },
     async resetPw(e) { try { await fb.sendPasswordResetEmail(auth, e); window.toast('Te enviamos un correo para cambiar la contraseña (revisa también spam).', { kind: 'ok', ms: 6000 }); } catch (x) { toastErr(msg(x)); } },
     async signOut() { if (!(await window.ask('Los datos se quedan en este teléfono pero dejan de sincronizarse.', { title: '¿Cerrar sesión?', ok: 'Cerrar sesión' }))) return; stop(); lsSet(HID_KEY, null); await fb.signOut(auth); },
     // Tu nombre: se guarda en tu perfil y en el hogar (para la lista de miembros)
@@ -104,16 +122,17 @@ async function start() {
         if (C.hid) await fb.updateDoc(hogarRef(), { ['names.' + C.uid]: { name, email: C.user || '' } });
       } catch (e) { if (!quiet) console.warn(e); }
     },
-    async createHousehold() {
+    async createHousehold(opts) {
       if (!navigator.onLine) return toastErr('Necesitas internet para crear el hogar.');
       try {
         const ref = fb.doc(fb.collection(db, 'hogares')), code = newCode();
         await fb.setDoc(ref, { members: [C.uid], createdBy: C.uid, createdAt: fb.serverTimestamp(), joinCode: code, names: { [C.uid]: { name: C.myName || '', email: C.user || '' } } });
         await fb.setDoc(fb.doc(db, 'invites', code), { hid: ref.id, by: C.uid });
-        await fb.setDoc(fb.doc(db, 'users', C.uid), { hid: ref.id }, { merge: true });
+        await fb.setDoc(fb.doc(db, 'users', C.uid), { hid: ref.id, name: C.myName || '' }, { merge: true });
         C.hid = ref.id; lsSet(HID_KEY, C.uid + ':' + ref.id);
         C.pushItems(window.getAllItems()); C.putCfg(window.currentCfg(), Date.now());
-        mergeMode = null; listen(); notify('state'); window.toast && window.toast('Hogar creado. Comparte el código con tu pareja.', { kind: 'ok' });
+        mergeMode = null; listen(); notify('state');
+        if (window.toast) window.toast(opts && opts.quiet ? '¡Cuenta lista! Tus datos ya se sincronizan.' : 'Hogar creado. Comparte el código con tu pareja.', { kind: 'ok' });
       } catch (e) { fail(e); }
     },
     // Acepta el código nuevo (K7P2-9QXM) o el antiguo (el identificador largo del hogar)

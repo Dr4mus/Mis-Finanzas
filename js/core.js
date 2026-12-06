@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['core.js'] = '10.3.0';
+(window.__V = window.__V || {})['core.js'] = '10.4.0';
 /* Mis finanzas — núcleo: utilidades, estado, almacenamiento y cálculos.
    Los demás scripts (views.js, sync-ui.js) comparten estas variables globales. */
 
@@ -120,6 +120,8 @@ function cleanState(o) {
   c.cats = (c.cats || []).filter(x => x && x.n && (x.t == 'i' || x.t == 'e')).map(x => ({ ...x, icon: ICONS.includes(x.icon) ? x.icon : 'tag' }));
   c.shortcuts = (Array.isArray(c.shortcuts) ? c.shortcuts : []).filter(x => x && ID_RE.test(String(x.id || '')) && x.name && (x.t == 'i' || x.t == 'e')).map(x => ({ ...x, a: x.a ? num(x.a) : null, cu: CUR_RE.test(x.cu || '') ? x.cu : 'DOP' }));
   c.alertsOff = cleanAlertsOff(c.alertsOff);
+  c.homeName = typeof c.homeName == 'string' ? c.homeName.trim().slice(0, 40) : '';
+  c.crest = typeof c.crest == 'string' && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]{10,220000}$/.test(c.crest) ? c.crest : '';
   return {
     cfg: c, cfgT: num(o.cfgT),
     txs: arr(o.txs, cleanTx),
