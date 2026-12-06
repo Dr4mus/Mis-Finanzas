@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['forms.js'] = '10.5.0';
+(window.__V = window.__V || {})['forms.js'] = '10.7.0';
 /* Mis finanzas — formularios y diálogos. */
 const accOpt = (a, s, d) => `<option value="${a.id}"${a.id == s ? ' selected' : ''}>${esc(a.name)} (${a.currency}) · ${money(acctBalance(a, d), a.currency)}${earm(a) > 0 ? ' · libre ' + money(freeBal(a, d), a.currency) : ''}</option>`;
 // Un solo control para el tipo: Egreso · Ingreso · Transferir · Meta
@@ -48,6 +48,7 @@ function drawForm() {
   const ppl = [...new Set([...cfg.people, f.w].filter(Boolean))], cu = [...new Set(['DOP', f.cu, ...cfg.cur])], subs = (cfg.subs || {})[f.c] || [];
   const ac = needAA(f), ra = ac && rateOf(ac.currency, f.d), est = ac && f.a && ra && (f.cu == 'DOP' || f.r) ? round2(f.a * (f.cu == 'DOP' ? 1 : f.r) / ra) : '';
   dlg.innerHTML = `<form onsubmit="return sv(event)"><h2>${f.id ? 'Editar movimiento' : 'Nuevo movimiento'}${f.rev ? ' <span class="revtag">por revisar</span>' : ''}</h2>
+${f.id ? '' : `<div class="qbar"><i class="icon-wand-sparkles"></i><input id="qtxt" placeholder="Rápido: uber 350 compartido" onkeydown="if(event.key=='Enter'){event.preventDefault();parseQuickTx(this.value)}"><button type="button" id="vbtn" onclick="voiceQuickTx()" aria-label="Dictar por voz" title="Dictar por voz" style="padding:6px 8px;display:inline-flex;align-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg></button><button type="button" onclick="parseQuickTx($('qtxt').value)">Aplicar</button></div>`}
 ${f.id ? `<div class="segc"><button type="button" class="e${f.t == 'e' ? ' on' : ''}" onclick="sk('t','e')">Egreso</button><button type="button" class="i${f.t == 'i' ? ' on' : ''}" onclick="sk('t','i')">Ingreso</button></div>` : mvTabs(f.t)}
 ${f.accWasMissing ? '<p class="note">La cuenta original ya no existe. Elige otra abajo.</p>' : ''}
 <div class="amount"><input id="amt" type="number" inputmode="decimal" step="0.01" min="0.01" required placeholder="0.00" aria-label="Monto" value="${esc(f.a)}" oninput="fm.a=this.value" onchange="if(needAA(fm))drawForm()"><select aria-label="Moneda" onchange="sk('cu',this.value)">${opts(cu, f.cu)}</select></div>
@@ -89,6 +90,37 @@ function autoRule() {
   if (r && (r.c != fm.c || fm.ruleHit != r.m)) { const keep = { sub: fm.sub, n: fm.n }, el = document.activeElement, id = el && el.getAttribute('aria-label'), pos = el && el.selectionStart; fm.c = r.c; fm.ruleHit = r.m; drawForm(); Object.assign(fm, keep); const back = id && dlg.querySelector(`[aria-label="${id}"]`); if (back) { back.focus(); try { back.setSelectionRange(pos, pos); } catch (e) { } } }
 }
 function dupTx() { Object.assign(fm, { id: undefined, d: today(), cr: undefined, rec: undefined, byName: undefined, rev: undefined, c0: undefined, photo: '', cmt: [] }); drawForm(); toast('Copia lista con fecha de hoy: revisa y guarda.'); }
+function parseQuickTx(raw) {
+  let s = String(raw || '').trim(); if (!s) return;
+  const numM = s.match(/(\d+(?:[.,]\d{1,2})?)/);
+  if (numM) { fm.a = numM[1].replace(',', '.'); s = (s.slice(0, numM.index) + ' ' + s.slice(numM.index + numM[0].length)).trim(); }
+  if (/\b(compartid[oa]|50\/50|mitad)\b/i.test(s)) { fm.split = 'half'; s = s.replace(/\b(compartid[oa]|50\/50|mitad)\b/gi, '').trim(); }
+  if (/\b(ingreso|salario|sueldo|cobro|quincena)\b/i.test(s)) fm.t = 'i';
+  const clean = s.replace(/\s+/g, ' ').trim();
+  if (clean) {
+    const r = matchRule(clean, fm.t);
+    if (r) { fm.c = r.c; fm.ruleHit = r.m; }
+    else {
+      const cat = cfg.cats.find(c => c.t == fm.t && norm(clean).includes(norm(c.n)));
+      if (cat) fm.c = cat.n;
+    }
+    fm.sub = clean.slice(0, 50);
+  }
+  drawForm();
+  if (numM) toast('Listo: revisa y toca Guardar', { kind: 'ok' });
+}
+function voiceQuickTx() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return fail('Tu navegador no soporta dictado por voz. Escríbelo en la barra.');
+  const btn = $('vbtn'), inp = $('qtxt');
+  const rec = new SR(); rec.lang = 'es-DO'; rec.interimResults = false; rec.maxAlternatives = 1;
+  if (btn) { btn.style.background = 'var(--out)'; btn.style.color = '#fff'; }
+  if (inp) inp.placeholder = 'Escuchando… di ej: "uber 350 compartido"';
+  rec.onresult = e => { const txt = e.results[0][0].transcript; if ($('qtxt')) $('qtxt').value = txt; parseQuickTx(txt); };
+  rec.onerror = e => { if (e.error != 'aborted') fail(e.error == 'not-allowed' ? 'Permite el micrófono para dictar.' : 'No se pudo escuchar. Intenta de nuevo.'); };
+  rec.onend = () => { if ($('vbtn')) { $('vbtn').style.background = ''; $('vbtn').style.color = ''; } if ($('qtxt')) $('qtxt').placeholder = 'Rápido: uber 350 compartido'; };
+  rec.start();
+}
 function addFmCmt() {
   const el = $('fm-cmt'), txt = (el && el.value || '').trim(); if (!txt) return;
   const who = myPerson() || (window.Cloud && window.Cloud.myName) || fm.w || 'Yo';

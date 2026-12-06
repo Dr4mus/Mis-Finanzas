@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['ui.js'] = '10.5.0';
+(window.__V = window.__V || {})['ui.js'] = '10.7.0';
 /* Mis finanzas — utilidades de interfaz, acciones (guardar/borrar) y navegación. */
 const dlg = document.getElementById('dlg');
 const $ = id => document.getElementById(id);
@@ -174,7 +174,7 @@ function render() {
 }
 
 // ============ paletas ============
-const PALETTES = {"original": {"name": "Original", "sw": ["#5b3fd6", "#b0447e", "#f6f4fa", "#178a5c"]}, ...(window.MARCA && window.MARCA.paleta ? { escudo: window.MARCA.paleta } : {}), "veranda": {"name": "Veranda", "sw": ["#6BB1AD", "#A7BCBD", "#EDECDB", "#E5A9A9", "#E6748E"]}, "cielo": {"name": "Cielo", "sw": ["#E2EFF6", "#B7D7EA", "#8DBEDC", "#64A4CE", "#4893C6"]}, "clasico": {"name": "Clásico", "sw": ["#4f5232", "#6b1e24", "#e2d6c3"]}, "winewood": {"name": "Winewood", "sw": ["#2A1016", "#51202C", "#6B3543", "#2F4736", "#586759"]}, "bosque": {"name": "Bosque", "sw": ["#005308", "#1C996B", "#780A39", "#F2D2CC", "#D84F7A"]}};
+const PALETTES = {"original": {"name": "Original", "sw": ["#5b3fd6", "#b0447e", "#f6f4fa", "#178a5c"]}, ...(window.MARCA && window.MARCA.paleta ? { escudo: window.MARCA.paleta } : {}), "oceano": {"name": "Océano", "sw": ["#0f4c81", "#0891b2", "#eef6fa"]}, "esmeralda": {"name": "Esmeralda", "sw": ["#0f766e", "#b45309", "#f2f9f7"]}, "terracota": {"name": "Terracota", "sw": ["#b85032", "#5a6e48", "#faf3ee"]}, "lavanda": {"name": "Lavanda", "sw": ["#4f46e5", "#a855f7", "#f5f3ff"]}, "coral": {"name": "Coral", "sw": ["#e14d58", "#0d9488", "#fdf3f4"]}, "grafito": {"name": "Grafito", "sw": ["#1e293b", "#d97706", "#f4f5f7"]}, "veranda": {"name": "Veranda", "sw": ["#6BB1AD", "#A7BCBD", "#EDECDB", "#E5A9A9", "#E6748E"]}, "cielo": {"name": "Cielo", "sw": ["#E2EFF6", "#B7D7EA", "#8DBEDC", "#64A4CE", "#4893C6"]}, "clasico": {"name": "Clásico", "sw": ["#4f5232", "#6b1e24", "#e2d6c3"]}, "winewood": {"name": "Winewood", "sw": ["#2A1016", "#51202C", "#6B3543", "#2F4736", "#586759"]}, "bosque": {"name": "Bosque", "sw": ["#005308", "#1C996B", "#780A39", "#F2D2CC", "#D84F7A"]}};
 // La paleta del escudo depende de la marca (js/marca.js)
 const MARCA = window.MARCA || { nombre: '', paleta: null };
 const crestSrc = mini => (typeof cfg != 'undefined' && cfg.crest) ? cfg.crest : (mini ? 'icons/escudo-mini.webp' : 'icons/escudo.webp');

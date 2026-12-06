@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['screens.js'] = '10.5.0';
+(window.__V = window.__V || {})['screens.js'] = '10.7.0';
 /* Mis finanzas — pantallas. */
 let repYm = today().slice(0, 7);
 const bar = (pct, col) => `<div class="bar"><div style="width:${Math.max(0, Math.min(100, pct))}%;background:${col}"></div></div>`;
@@ -175,7 +175,11 @@ function renderHome(app) {
     saldo: () => {
       const tot = totalsByCurrency(), dop = tot.DOP || { disp: 0, deuda: 0, neto: 0 }, others = Object.entries(tot).filter(([c]) => c != 'DOP'), nw = netWorthApprox(), approx = others.length || nw.missing.length;
       const deuda = round2(dop.deuda + debts.filter(d => d.dir == 'owe').reduce((q, d) => q + convert(debtLeft(d), d.cu, 'DOP', td), 0));
-      return `<div class="card hero" role="button" onclick="go('acc')"><small>Disponible en pesos</small><div class="big">${money(dop.disp)}</div>
+      const sp = [...Array(6)].map((_, i) => monthStats(addMonths(ym, i - 5)).net);
+      const mn = Math.min(...sp), mx = Math.max(...sp), rg = mx - mn || 1;
+      const pts = sp.map((v, i) => `${round2(4 + i * 16)},${round2(32 - ((v - mn) / rg) * 24)}`).join(' ');
+      const spark = `<svg class="hero-spark" viewBox="0 0 88 38" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#fff" stop-opacity=".4"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><polygon points="4,36 ${pts} 84,36" fill="url(#hg)"/><polyline points="${pts}" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      return `<div class="card hero" role="button" onclick="go('acc')"><small>Disponible en pesos</small><div class="hero-top"><div class="big">${money(dop.disp)}</div>${spark}</div>
 <div class="split"><div onclick="event.stopPropagation();repTab='nw';go('rep')"><small>Patrimonio neto${approx ? '*' : ''}</small><b>${money(nw.total)}</b></div><div onclick="event.stopPropagation();debtTab='loans';go('debts')"><small>Deudas</small><b>${money(deuda)}</b></div></div>
 ${others.map(([c, t]) => `<small class="hx">En ${c}: ${money(t.disp, c)} disponible${t.deuda ? ' · deuda ' + money(t.deuda, c) : ''}</small>`).join('')}
 ${approx ? `<small class="hx">* Todo convertido a pesos${nw.missing.length ? ' (sin tasa para ' + nw.missing.join(', ') + ')' : ''}</small>` : ''}</div>`;
@@ -264,8 +268,9 @@ ${body}`;
   if ($('c-nw')) { const td = today(), nw = months.map(m => netWorthApprox(m >= td.slice(0, 7) ? td : monthEnd(m)).total); ch.push(new Chart($('c-nw'), { type: 'line', data: { labels: lab, datasets: [{ label: 'Patrimonio', data: nw, borderColor: V('--brand'), backgroundColor: V('--brand') + '22', fill: true, tension: .3 }] }, options: { ...o, plugins: { ...o.plugins, legend: { display: false } } } })); }
   if ($('c-pie') && ec.length) {
     const colors = ec.map((_, i) => pal[i % pal.length]), tot = ec.reduce((s2, x) => s2 + x[1], 0);
-    ch.push(new Chart($('c-pie'), { type: 'doughnut', data: { labels: ec.map(x => x[0]), datasets: [{ data: ec.map(x => x[1]), backgroundColor: colors, borderWidth: 0 }] }, options: { responsive: true, aspectRatio: 1.6, cutout: '62%', onClick: (_, els) => { if (els.length) { const cat = ec[els[0].index][0]; F = { c: cat, t: 'e', f: ym + '-01', u: monthEnd(ym), open: true }; go('hist'); } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.label + ': ' + money(c.raw) } } } } }));
-    $('catlist').innerHTML = ec.map(([n, v], i) => `<div class="row tap" data-n="${esc(n)}" onclick="F={c:this.dataset.n,t:'e',f:'${ym}-01',u:'${monthEnd(ym)}',open:true};go('hist')"><div class="circ" style="background:${colors[i]}22;color:${colors[i]}"><i class="icon-${icoFor(n, 'e')}"></i></div><div><b>${esc(n)}</b><small>${Math.round(v / tot * 100)}%</small></div><b class="num">${money(v)}</b></div>`).join('');
+    const centerTotal = { id: 'centerTotal', afterDraw(chart) { const { ctx, chartArea: { left, right, top, bottom } } = chart; ctx.save(); ctx.font = '800 18px Figtree,system-ui,sans-serif'; ctx.fillStyle = V('--ink'); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(money(tot), (left + right) / 2, (top + bottom) / 2); ctx.restore(); } };
+    ch.push(new Chart($('c-pie'), { type: 'doughnut', data: { labels: ec.map(x => x[0]), datasets: [{ data: ec.map(x => x[1]), backgroundColor: colors, borderWidth: 0 }] }, plugins: [centerTotal], options: { responsive: true, aspectRatio: 1.6, cutout: '66%', onClick: (_, els) => { if (els.length) { const cat = ec[els[0].index][0]; F = { c: cat, t: 'e', f: ym + '-01', u: monthEnd(ym), open: true }; go('hist'); } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.label + ': ' + money(c.raw) } } } } }));
+    $('catlist').innerHTML = ec.map(([n, v], i) => { const pct = Math.round(v / tot * 100); return `<div class="row tap" data-n="${esc(n)}" onclick="F={c:this.dataset.n,t:'e',f:'${ym}-01',u:'${monthEnd(ym)}',open:true};go('hist')"><div class="circ" style="background:${colors[i]}22;color:${colors[i]}"><i class="icon-${icoFor(n, 'e')}"></i></div><div><b>${esc(n)}</b>${bar(pct, colors[i])}<small>${pct}%</small></div><b class="num">${money(v)}</b></div>`; }).join('');
   }
   if ($('c-cmp')) {
     const g1 = grp(E, 'c'), g0 = grp(txs.filter(x => x.t == 'e' && x.d.slice(0, 7) == addMonths(ym, -1)), 'c');
@@ -378,11 +383,12 @@ function accStatus(a, short) {
   return { cy, ly, pills: out };
 }
 function accRow(a) {
-  const asOf = F.accAsOf || undefined, bal = acctBalance(a, asOf), loan = isLoan(a), debtA = isDebtAcc(a), st = accStatus(a, true), e = earm(a), cp = creditPill(a, asOf);
+  const asOf = F.accAsOf || undefined, bal = acctBalance(a, asOf), loan = isLoan(a), debtA = isDebtAcc(a), st = accStatus(a, true), e = earm(a), cp = creditPill(a, asOf), ci = creditInfo(a, asOf);
   if (cp) st.pills.push(cp);
   const sub = loan ? esc(a.lender || a.loanKind || 'Préstamo') : esc(a.type) + (a.currency != 'DOP' ? ' · ' + a.currency : '') + (a.owner ? ' · ' + esc(a.owner) : '');
+  const cbar = ci ? `<div class="arow-cred">${bar(ci.pct, credCol(ci.level))}<small class="mut">${ci.pct}% usado · límite ${money(ci.limit, a.currency)}</small></div>` : '';
   return `<div class="arow" role="button" onclick="openAccSheet('${a.id}')">${circ(a.name, loan ? loanIcon(a.loanKind) : acctIcon(a.type))}
-<div><b>${esc(a.name)}</b><small>${st.pills.length ? st.pills.join(' ') : sub}${e > 0 ? ' · ' + pill('Metas ' + money(e)) : ''}</small></div>
+<div><b>${esc(a.name)}</b><small>${st.pills.length ? st.pills.join(' ') : sub}${e > 0 ? ' · ' + pill('Metas ' + money(e)) : ''}</small>${cbar}</div>
 <div class="bal"><b class="num ${bal < 0 ? 'out' : ''}">${money(debtA ? Math.abs(bal) : bal, a.currency)}</b><small class="mut">${debtA ? (bal < 0 ? 'debes' : bal > 0 ? 'a favor' : 'al día') : 'disponible'}</small></div></div>`;
 }
 // Hoja de una cuenta: saldo, estado, acciones y últimos movimientos
@@ -535,11 +541,13 @@ function goalForecastHTML(g, fc) {
 }
 function renderGoal(app) {
   const act = activeGoals(), done = goals.filter(g => g.done).sort((a, b) => b.done.localeCompare(a.done));
+  const totSaved = round2(act.reduce((s, g) => s + goalProgress(g).saved, 0));
   app.innerHTML = `${head('Metas', true)}
+${act.length ? `<div class="goal-pill"><span class="mut"><i class="icon-target"></i> Total ahorrado en metas</span><b class="in num">${money(totSaved)}</b></div>` : ''}
 ${act.length ? act.map(g => {
     const fc = goalForecast(g), p = fc.p, col = accentFor(g.name), acc = accs.find(a => a.id == g.accId);
     const m = txs.filter(x => x.t == 'g' && x.goalId == g.id).sort((a, b) => b.d.localeCompare(a.d) || (b.u || 0) - (a.u || 0)).slice(0, 4);
-    return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div style="min-width:0"><h2 style="margin:0">${esc(g.name)}</h2><small class="mut">${acc ? 'En ' + esc(acc.name) : '⚠ Sin cuenta: edítala y átala a una'}${g.note ? ' · ' + esc(g.note) : ''}</small></div><button class="iconbtn" aria-label="Editar meta" onclick="openGoalForm('${g.id}')"><i class="icon-pencil"></i></button></div>
+    return `<div class="card${fc.reached ? ' goal-done' : ''}"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div style="min-width:0"><h2 style="margin:0">${esc(g.name)}</h2><small class="mut">${acc ? 'En ' + esc(acc.name) : '⚠ Sin cuenta: edítala y átala a una'}${g.note ? ' · ' + esc(g.note) : ''}</small></div><button class="iconbtn" aria-label="Editar meta" onclick="openGoalForm('${g.id}')"><i class="icon-pencil"></i></button></div>
 <div style="display:flex;justify-content:space-between;margin:12px 0 6px"><span class="num">${money(p.saved)} de ${money(g.target)}</span><b style="color:var(--${col})">${p.pct}%</b></div>${bar(p.pct, `var(--${col})`)}
 ${goalForecastHTML(g, fc)}
 ${m.length ? `<div style="margin-top:8px">${m.map(x => histRow(x)).join('')}</div>` : ''}
