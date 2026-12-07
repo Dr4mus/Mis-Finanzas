@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['forms.js'] = '11.1.0';
+(window.__V = window.__V || {})['forms.js'] = '11.2.0';
 /* Mis finanzas — formularios y diálogos. */
 const accOpt = (a, s, d) => `<option value="${a.id}"${a.id == s ? ' selected' : ''}>${esc(a.name)} (${a.currency}) · ${money(acctBalance(a, d), a.currency)}${earm(a) > 0 ? ' · libre ' + money(freeBal(a, d), a.currency) : ''}</option>`;
 // Un solo control para el tipo: Egreso · Ingreso · Transferir · Meta

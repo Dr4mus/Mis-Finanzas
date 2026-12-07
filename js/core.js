@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['core.js'] = '11.1.0';
+(window.__V = window.__V || {})['core.js'] = '11.2.0';
 /* Mis finanzas — núcleo: utilidades, estado, almacenamiento y cálculos.
    Los demás scripts (views.js, sync-ui.js) comparten estas variables globales. */
 
@@ -127,6 +127,20 @@ function cleanState(o) {
   c.homeName = typeof c.homeName == 'string' ? c.homeName.trim().slice(0, 40) : '';
   c.crest = typeof c.crest == 'string' && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]{10,220000}$/.test(c.crest) ? c.crest : '';
   c.antMax = num(c.antMax) > 0 ? num(c.antMax) : 500;
+  c.shopItems = Array.isArray(c.shopItems) ? c.shopItems.filter(x => x && x.id && x.name).slice(0, 400).map(x => ({
+    id: String(x.id), name: String(x.name).trim().slice(0, 60), brand: String(x.brand || '').trim().slice(0, 40),
+    unit: String(x.unit || 'und').slice(0, 15), lastCost: num(x.lastCost), lastQty: num(x.lastQty) || 1, lastUnitCost: num(x.lastUnitCost),
+    hist: Array.isArray(x.hist) ? x.hist.slice(-10).map(h => ({ d: okDate(h.d) ? h.d : today(), qty: num(h.qty) || 1, cost: num(h.cost), unitCost: num(h.unitCost) })) : []
+  })) : [];
+  c.shopLists = Array.isArray(c.shopLists) ? c.shopLists.filter(l => l && l.id && l.name).slice(0, 80).map(l => ({
+    id: String(l.id), name: String(l.name).trim().slice(0, 60), d: okDate(l.d) ? l.d : today(),
+    status: l.status == 'done' ? 'done' : 'open', accId: l.accId || '', txId: l.txId || '',
+    items: Array.isArray(l.items) ? l.items.filter(i => i && i.name).slice(0, 150).map(i => ({
+      id: String(i.id || uid()), itemId: String(i.itemId || ''), name: String(i.name).trim().slice(0, 60),
+      brand: String(i.brand || '').trim().slice(0, 40), unit: String(i.unit || 'und').slice(0, 15),
+      qty: num(i.qty) || 1, cost: num(i.cost), refUnitCost: num(i.refUnitCost), checked: !!i.checked
+    })) : []
+  })) : [];
   return {
     cfg: c, cfgT: num(o.cfgT),
     txs: arr(o.txs, cleanTx),

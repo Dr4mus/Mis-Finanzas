@@ -1,10 +1,11 @@
 'use strict';
-(window.__V = window.__V || {})['herramientas.js'] = '11.1.0';
+(window.__V = window.__V || {})['herramientas.js'] = '11.2.0';
 /* Mis finanzas — Herramientas: suscripciones detectadas, presupuesto sugerido, simulador de metas,
    lo mío / lo tuyo / lo nuestro, pegar alerta del banco, importar estado de cuenta, reglas de categoría,
    etiquetas y eventos, y cierre de mes. */
 let toolView = '';
 const TOOLS = [
+  ['shop', 'shopping-cart', 'Lista de compras', 'Artículos reutilizables, marca, precios y gasto'],
   ['subs', 'repeat', 'Suscripciones', 'Cobros que se repiten cada mes'],
   ['alert', 'message-square', 'Pegar alerta del banco', 'Convierte el SMS o correo en un movimiento'],
   ['import', 'file-up', 'Importar estado de cuenta', 'Excel o CSV del banco, sin duplicados'],
@@ -14,7 +15,7 @@ const TOOLS = [
   ['calc', 'calculator', 'Calculadora de préstamos', 'Cuota, intereses y abonos extra'],
 ];
 function renderTools(app) {
-  const v = { subs: toolSubsHTML, rules: toolRulesHTML, tags: toolTagsHTML, close: toolCloseHTML }[toolView];
+  const v = { shop: toolShopHTML, subs: toolSubsHTML, rules: toolRulesHTML, tags: toolTagsHTML, close: toolCloseHTML }[toolView];
   if (v) { app.innerHTML = `<button class="back" onclick="toolView='';render()"><i class="icon-chevron-left"></i> Herramientas</button><div class="top"><h1>${esc((TOOLS.find(t => t[0] == toolView) || [])[2] || '')}</h1><div class="tools">${syncBadge()}${eyeBtn()}</div></div>${v()}`; return; }
   app.innerHTML = `${head('Herramientas', true)}<div class="card list">${TOOLS.map(([k, ic, t, d]) => `<button class="lrow" onclick="openTool('${k}')">${circ(t, ic)}<div><b>${t}</b><small>${d}</small></div><i class="icon-chevron-right mut"></i></button>`).join('')}</div>`;
 }
@@ -447,4 +448,199 @@ function insights(all) {
 function insightsCard() {
   const L = insights(); if (!L.length) return '';
   return `<div class="card"><h2><i class="icon-sparkles"></i> Para ti</h2>${L.map(x => `<div class="ins" role="button" onclick="${x.go}"><div class="circ tint" style="--c:var(--${x.c})"><i class="icon-${x.ic}"></i></div><div><b>${x.t}</b><small>${x.s}</small></div>${alMore(x)}</div>`).join('')}</div>`;
+}
+
+// ============ Lista de compras y catálogo de artículos ============
+let shopTab = 'lists', shopListId = '', shopQ = '';
+const SHOP_UNITS = ['und', 'lb', 'kg', 'g', 'oz', 'litro', 'paquete', 'docena', 'caja', 'botella'];
+const shopTrend = (curU, refU) => {
+  if (!(curU > 0) || !(refU > 0)) return '';
+  const p = Math.round(((curU - refU) / refU) * 100);
+  if (p > 1) return ' ' + pill(`▲ +${p}%`, 'out');
+  if (p < -1) return ' ' + pill(`▼ ${p}%`, 'in');
+  return ' ' + pill('= Igual');
+};
+function toolShopHTML() {
+  const lists = cfg.shopLists || [], cat = cfg.shopItems || [];
+  const tabs = `<div class="chips tabs" style="margin-bottom:12px"><button class="${shopTab == 'lists' ? 'on' : ''}" onclick="shopTab='lists';shopListId='';render()">Listas (${lists.length})</button><button class="${shopTab == 'cat' ? 'on' : ''}" onclick="shopTab='cat';render()">Catálogo (${cat.length})</button></div>`;
+  if (shopTab == 'cat') {
+    const q = norm(shopQ), fil = cat.filter(x => !q || norm(x.name + ' ' + (x.brand || '')).includes(q));
+    return `${tabs}<div class="add" style="margin-bottom:10px"><div class="search"><i class="icon-search"></i><input type="search" placeholder="Buscar artículo o marca…" value="${esc(shopQ)}" oninput="shopQ=this.value;render()"></div><button class="p" onclick="openShopCatForm()"><i class="icon-plus"></i> Nuevo</button></div>
+<div class="card">${fil.length ? fil.map(x => {
+      const h = x.hist || [], prev = h.length >= 2 ? h[h.length - 2].unitCost : 0;
+      const tr = shopTrend(x.lastUnitCost, prev);
+      return `<div class="row tap" onclick="openShopCatForm('${x.id}')">${circ(x.name, 'shopping-cart')}<div><b>${esc(x.name)}${x.brand ? ' · <span class="mut">' + esc(x.brand) + '</span>' : ''}${tr}</b><small>Ref: ${x.lastCost > 0 ? money(x.lastCost) + ' (' + (x.lastQty || 1) + ' ' + esc(x.unit) + ' · ' + money(x.lastUnitCost) + '/' + esc(x.unit) + ')' : 'Sin precio aún'}${h.length ? ' · ' + h.length + ' compra(s)' : ''}</small></div><i class="icon-pencil mut"></i></div>`;
+    }).join('') : '<p class="empty" style="margin:0">Tu catálogo está vacío. Agrega artículos aquí o al armar una lista.</p>'}</div>`;
+  }
+  const cur = shopListId && lists.find(l => l.id == shopListId);
+  if (cur) return shopDetailHTML(cur);
+  const openL = lists.filter(l => l.status != 'done'), doneL = lists.filter(l => l.status == 'done');
+  const listRow = l => {
+    const tot = round2(l.items.reduce((s, i) => s + (i.cost || 0), 0)), chk = l.items.filter(i => i.checked).length;
+    const acc = l.accId && accs.find(a => a.id == l.accId);
+    return `<div class="trow"><div class="row tap" style="border:0" onclick="shopListId='${l.id}';render()">${circ(l.name, 'shopping-cart')}<div><b>${esc(l.name)} ${l.status == 'done' ? pill('Registrada', 'in') : pill('Abierta')}</b><small>${fdate(l.d)} · ${l.items.length} artículo(s)${l.status != 'done' && l.items.length ? ' · ' + chk + ' marcado(s)' : ''}${acc ? ' · ' + esc(acc.name) : ''}</small></div><b class="num">${money(tot)}</b></div>
+<div class="tact"><span></span><div style="display:flex;gap:6px"><button onclick="reuseShopList('${l.id}')"><i class="icon-copy"></i> Reusar</button><button class="d" onclick="delShopList('${l.id}')"><i class="icon-trash-2"></i></button></div></div></div>`;
+  };
+  return `${tabs}<button class="p" style="width:100%;margin-bottom:12px" onclick="newShopList()"><i class="icon-plus"></i> Nueva lista de compras</button>
+<div class="card"><h2><i class="icon-shopping-cart"></i> Listas activas</h2>${openL.length ? openL.map(listRow).join('') : '<p class="mini" style="margin:0">No tienes listas abiertas. Crea una nueva o reusa una anterior.</p>'}</div>
+${doneL.length ? `<div class="card"><h2><i class="icon-circle-check"></i> Compras registradas</h2>${doneL.map(listRow).join('')}</div>` : ''}`;
+}
+function shopDetailHTML(l) {
+  const tot = round2(l.items.reduce((s, i) => s + (i.cost || 0), 0));
+  const chkItems = l.items.filter(i => i.checked), chkTot = round2(chkItems.reduce((s, i) => s + (i.cost || 0), 0));
+  const acc = l.accId && accs.find(a => a.id == l.accId), cat = cfg.shopItems || [], done = l.status == 'done';
+  const q = norm(shopQ), addSug = cat.filter(x => !q || norm(x.name + ' ' + (x.brand || '')).includes(q)).slice(0, 18);
+  return `<div class="add" style="align-items:center;margin-bottom:10px"><button onclick="shopListId='';render()"><i class="icon-chevron-left"></i> Todas las listas</button><b style="flex:1;font-size:17px">${esc(l.name)}</b><button onclick="reuseShopList('${l.id}')"><i class="icon-copy"></i> Reusar</button></div>
+<div class="kp" style="margin-bottom:10px"><div><small>${done ? 'Total gastado' : 'Total estimado'}</small><b>${money(tot)}</b><span class="delta mut">${l.items.length} artículo(s)</span></div><div><small>${done ? 'Cuenta usada' : 'En el carrito'}</small><b>${done ? (acc ? esc(acc.name) : 'Registrada') : money(chkTot)}</b><span class="delta mut">${done ? fdate(l.d) : `${chkItems.length} de ${l.items.length}`}</span></div></div>
+${!done ? `<div class="card"><h2><i class="icon-plus"></i> Agregar artículos</h2>
+<div class="add" style="margin-bottom:8px"><input placeholder="Buscar en tu catálogo…" value="${esc(shopQ)}" oninput="shopQ=this.value;render()"><button class="p" onclick="openShopItemForm('${l.id}')">Nuevo artículo</button></div>
+${addSug.length ? `<div class="chips">${addSug.map(x => `<button type="button" onclick="addCatalogToList('${l.id}','${x.id}')">+ ${esc(x.name)}${x.brand ? ' (' + esc(x.brand) + ')' : ''}${x.lastCost > 0 ? ' · ' + money(x.lastCost) : ''}</button>`).join('')}</div>` : '<p class="mini" style="margin:0">Sin artículos en el catálogo todavía. Toca “Nuevo artículo”.</p>'}</div>` : ''}
+<div class="card"><h2>Artículos de la lista</h2>
+${l.items.length ? l.items.map(it => {
+    const uCost = it.qty > 0 && it.cost > 0 ? round2(it.cost / it.qty) : 0;
+    const tr = shopTrend(uCost, it.refUnitCost);
+    return `<div class="row" style="gap:8px">${!done ? `<input type="checkbox" ${it.checked ? 'checked' : ''} onchange="toggleShopCheck('${l.id}','${it.id}')" style="width:22px;height:22px;min-height:22px;flex:none;accent-color:var(--brand)">` : `<i class="icon-check in"></i>`}
+<div class="tap" style="flex:1;min-width:0" onclick="${done ? '' : `openShopItemForm('${l.id}','${it.id}')`}"><b style="${!done && it.checked ? 'text-decoration:line-through;opacity:.6' : ''}">${esc(it.name)}${it.brand ? ' · <span class="mut">' + esc(it.brand) + '</span>' : ''}${tr}</b>
+<small>${it.qty} ${esc(it.unit)}${uCost > 0 ? ' · ' + money(uCost) + '/' + esc(it.unit) : ''}${it.refUnitCost > 0 && !uCost ? ' · ref ' + money(it.refUnitCost) + '/' + esc(it.unit) : ''}</small></div>
+<b class="num">${it.cost > 0 ? money(it.cost) : '—'}</b>${!done ? `<button class="d" aria-label="Quitar" onclick="rmShopItem('${l.id}','${it.id}')"><i class="icon-x"></i></button>` : ''}</div>`;
+  }).join('') : '<p class="empty" style="margin:0">Lista vacía. Agrega artículos arriba.</p>'}
+${!done && l.items.length ? `<button class="p" style="width:100%;margin-top:12px" onclick="openShopPay('${l.id}')"><i class="icon-wallet"></i> Registrar gasto en cuenta (${money(chkItems.length ? chkTot : tot)})</button>` : ''}</div>`;
+}
+function newShopList() {
+  dlg.innerHTML = `<form onsubmit="return svNewShopList(event)"><h2>Nueva lista de compras</h2>
+<label>Nombre de la lista<input id="sl-n" required placeholder="Ej: Supermercado semanal" maxlength="60"></label>
+<div class="seg" style="margin-top:10px"><button type="button" onclick="dlg.close()">Cancelar</button><button class="p">Crear lista</button></div></form>`;
+  dlgShow(); setTimeout(() => $('sl-n') && $('sl-n').focus(), 50);
+}
+function svNewShopList(e) {
+  e.preventDefault(); const n = ($('sl-n').value || '').trim(); if (!n) return fail('Escribe un nombre.');
+  const c = deep(cfg), id = uid();
+  c.shopLists = [{ id, name: n, d: today(), status: 'open', accId: '', txId: '', items: [] }, ...(c.shopLists || [])];
+  shopListId = id; saveCfg(c); dlg.close(); toast('Lista creada', { kind: 'ok' }); return false;
+}
+function reuseShopList(id) {
+  const c = deep(cfg), src = (c.shopLists || []).find(l => l.id == id); if (!src) return;
+  const cat = c.shopItems || [], nid = uid();
+  const items = src.items.map(it => {
+    const ref = cat.find(x => x.id == it.itemId || (norm(x.name) == norm(it.name) && norm(x.brand || '') == norm(it.brand || '')));
+    return { ...it, id: uid(), checked: false, cost: ref && ref.lastCost > 0 ? ref.lastCost : it.cost, refUnitCost: ref && ref.lastUnitCost > 0 ? ref.lastUnitCost : it.refUnitCost };
+  });
+  c.shopLists = [{ id: nid, name: src.name, d: today(), status: 'open', accId: '', txId: '', items }, ...(c.shopLists || [])];
+  shopListId = nid; saveCfg(c); toast('Lista lista para usar con precios de referencia', { kind: 'ok' });
+}
+async function delShopList(id) {
+  if (!(await ask('¿Borrar esta lista de compras?', { title: 'Borrar lista', ok: 'Borrar', danger: true }))) return;
+  const c = deep(cfg); c.shopLists = (c.shopLists || []).filter(l => l.id != id); if (shopListId == id) shopListId = '';
+  saveCfg(c); toast('Lista borrada');
+}
+function upsertCatalogItem(c, data) {
+  c.shopItems = c.shopItems || [];
+  let x = data.itemId ? c.shopItems.find(i => i.id == data.itemId) : c.shopItems.find(i => norm(i.name) == norm(data.name) && norm(i.brand || '') == norm(data.brand || ''));
+  const uCost = data.qty > 0 && data.cost > 0 ? round2(data.cost / data.qty) : 0;
+  if (!x) {
+    x = { id: uid(), name: data.name, brand: data.brand || '', unit: data.unit || 'und', lastCost: data.cost || 0, lastQty: data.qty || 1, lastUnitCost: uCost, hist: [] };
+    c.shopItems.push(x);
+  } else {
+    x.name = data.name; x.brand = data.brand || ''; x.unit = data.unit || 'und';
+    if (data.cost > 0) { x.lastCost = data.cost; x.lastQty = data.qty || 1; x.lastUnitCost = uCost; }
+  }
+  return x;
+}
+function addCatalogToList(listId, catId) {
+  const c = deep(cfg), l = (c.shopLists || []).find(x => x.id == listId), ci = (c.shopItems || []).find(x => x.id == catId);
+  if (!l || !ci) return;
+  l.items.push({ id: uid(), itemId: ci.id, name: ci.name, brand: ci.brand || '', unit: ci.unit || 'und', qty: ci.lastQty || 1, cost: ci.lastCost || 0, refUnitCost: ci.lastUnitCost || 0, checked: false });
+  saveCfg(c); toast(ci.name + ' agregado', { kind: 'ok' });
+}
+function toggleShopCheck(listId, itemId) {
+  const c = deep(cfg), l = (c.shopLists || []).find(x => x.id == listId), it = l && l.items.find(i => i.id == itemId);
+  if (!it) return; it.checked = !it.checked; saveCfg(c);
+}
+function rmShopItem(listId, itemId) {
+  const c = deep(cfg), l = (c.shopLists || []).find(x => x.id == listId); if (!l) return;
+  l.items = l.items.filter(i => i.id != itemId); saveCfg(c);
+}
+function openShopItemForm(listId, itemId) {
+  const l = (cfg.shopLists || []).find(x => x.id == listId), it = itemId && l && l.items.find(i => i.id == itemId);
+  const f = it || { name: '', brand: '', unit: 'und', qty: 1, cost: '', refUnitCost: 0 };
+  dlg.innerHTML = `<form onsubmit="return svShopItem(event,'${listId}','${itemId || ''}')"><h2>${it ? 'Editar' : 'Nuevo'} artículo</h2>
+<label>Nombre del artículo<input id="si-n" required value="${esc(f.name)}" placeholder="Ej: Pechuga de pollo" maxlength="60"></label>
+<label>Marca (opcional)<input id="si-b" value="${esc(f.brand || '')}" placeholder="Ej: Pollo Cibao, Rica, Goya" maxlength="40"></label>
+<div class="two"><label>Cantidad<input id="si-q" type="number" inputmode="decimal" step="0.01" min="0.01" required value="${esc(f.qty || 1)}"></label>
+<label>Unidad<select id="si-u">${opts(SHOP_UNITS, f.unit || 'und')}</select></label></div>
+<label>Costo directo total<input id="si-c" type="number" inputmode="decimal" step="0.01" min="0" value="${esc(f.cost || '')}" placeholder="${f.refUnitCost > 0 ? 'Ref: ' + round2(f.refUnitCost * (f.qty || 1)) : '0.00'}"></label>
+<p class="mini" style="margin:0">La app calcula el costo por ${esc(f.unit || 'unidad')} automáticamente para compararlo en futuras compras.</p>
+<div class="seg" style="margin-top:10px"><button type="button" onclick="dlg.close()">Cancelar</button><button class="p">Guardar</button></div></form>`;
+  dlgShow(); if (!it) setTimeout(() => $('si-n') && $('si-n').focus(), 50);
+}
+function svShopItem(e, listId, itemId) {
+  e.preventDefault();
+  const name = ($('si-n').value || '').trim(), brand = ($('si-b').value || '').trim(), unit = $('si-u').value || 'und';
+  const qty = parseFloat($('si-q').value) || 1, cost = parseFloat($('si-c').value) || 0;
+  if (!name) return fail('Escribe el nombre del artículo.');
+  const c = deep(cfg), l = (c.shopLists || []).find(x => x.id == listId); if (!l) return false;
+  const existing = itemId ? l.items.find(i => i.id == itemId) : null;
+  const catItem = upsertCatalogItem(c, { itemId: existing && existing.itemId, name, brand, unit, qty, cost });
+  if (existing) Object.assign(existing, { itemId: catItem.id, name, brand, unit, qty, cost, refUnitCost: existing.refUnitCost || catItem.lastUnitCost });
+  else l.items.push({ id: uid(), itemId: catItem.id, name, brand, unit, qty, cost, refUnitCost: catItem.lastUnitCost || 0, checked: false });
+  saveCfg(c); dlg.close(); toast('Artículo guardado', { kind: 'ok' }); return false;
+}
+function openShopCatForm(catId) {
+  const ci = catId && (cfg.shopItems || []).find(x => x.id == catId);
+  const f = ci || { name: '', brand: '', unit: 'und', lastQty: 1, lastCost: '', hist: [] };
+  dlg.innerHTML = `<form onsubmit="return svShopCat(event,'${catId || ''}')"><h2>${ci ? 'Editar artículo' : 'Nuevo artículo en catálogo'}</h2>
+<label>Nombre<input id="sc-n" required value="${esc(f.name)}" placeholder="Ej: Leche entera" maxlength="60"></label>
+<label>Marca (opcional)<input id="sc-b" value="${esc(f.brand || '')}" placeholder="Ej: Rica" maxlength="40"></label>
+<div class="two"><label>Cantidad ref.<input id="sc-q" type="number" inputmode="decimal" step="0.01" min="0.01" required value="${esc(f.lastQty || 1)}"></label>
+<label>Unidad<select id="sc-u">${opts(SHOP_UNITS, f.unit || 'und')}</select></label></div>
+<label>Costo de referencia<input id="sc-c" type="number" inputmode="decimal" step="0.01" min="0" value="${esc(f.lastCost || '')}" placeholder="0.00"></label>
+${(f.hist || []).length ? `<div class="note" style="margin-top:6px"><b>Historial de precios:</b><br>${f.hist.slice(-5).reverse().map(h => `${fdate(h.d)}: ${money(h.cost)} (${h.qty} ${esc(f.unit)} · ${money(h.unitCost)}/${esc(f.unit)})`).join('<br>')}</div>` : ''}
+${footer(catId, `delShopCat('${catId}')`)}</form>`;
+  dlgShow();
+}
+function svShopCat(e, catId) {
+  e.preventDefault();
+  const name = ($('sc-n').value || '').trim(), brand = ($('sc-b').value || '').trim(), unit = $('sc-u').value || 'und';
+  const qty = parseFloat($('sc-q').value) || 1, cost = parseFloat($('sc-c').value) || 0;
+  if (!name) return fail('Escribe el nombre.');
+  const c = deep(cfg); upsertCatalogItem(c, { itemId: catId, name, brand, unit, qty, cost });
+  saveCfg(c); dlg.close(); toast('Artículo guardado en catálogo', { kind: 'ok' }); return false;
+}
+async function delShopCat(catId) {
+  if (!(await ask('¿Quitar este artículo del catálogo? Las listas pasadas no cambian.', { title: 'Borrar artículo', ok: 'Borrar', danger: true }))) return;
+  const c = deep(cfg); c.shopItems = (c.shopItems || []).filter(x => x.id != catId); saveCfg(c); dlg.close(); toast('Artículo borrado');
+}
+function openShopPay(listId) {
+  if (!accs.length) return fail('Primero crea una cuenta en Cuentas.');
+  const l = (cfg.shopLists || []).find(x => x.id == listId); if (!l) return;
+  const sel = l.items.some(i => i.checked) ? l.items.filter(i => i.checked) : l.items;
+  const tot = round2(sel.reduce((s, i) => s + (i.cost || 0), 0));
+  if (!(tot > 0)) return fail('Ponle costo a los artículos antes de registrar el gasto.');
+  const eCats = cfg.cats.filter(c => c.t == 'e').map(c => c.n);
+  const defCat = eCats.find(n => /comida|super|hogar/i.test(n)) || eCats[0] || 'Comida';
+  dlg.innerHTML = `<form onsubmit="return svShopPay(event,'${listId}')"><h2>Registrar compra como gasto</h2>
+<p class="mini" style="margin:0 0 8px">Lista: <b>${esc(l.name)}</b> · ${sel.length} artículo(s) · Total: <b>${money(tot)}</b></p>
+<label>Cuenta donde se pagó<select id="sp-acc">${accs.map(a => accOpt(a, lastUsed().accId || accs[0].id)).join('')}</select></label>
+<div class="two"><label>Categoría<select id="sp-cat">${opts(eCats, defCat)}</select></label>
+<label>Quién pagó<select id="sp-who">${opts(cfg.people, defaultWho())}</select></label></div>
+<label>Fecha<input id="sp-d" type="date" required value="${today()}"></label>
+<div class="seg" style="margin-top:10px"><button type="button" onclick="dlg.close()">Cancelar</button><button class="p">Registrar ${money(tot)}</button></div></form>`;
+  dlgShow();
+}
+function svShopPay(e, listId) {
+  e.preventDefault();
+  const c = deep(cfg), l = (c.shopLists || []).find(x => x.id == listId); if (!l) return false;
+  const sel = l.items.some(i => i.checked) ? l.items.filter(i => i.checked) : l.items;
+  const tot = round2(sel.reduce((s, i) => s + (i.cost || 0), 0));
+  const accId = $('sp-acc').value, cat = $('sp-cat').value, who = $('sp-who').value, d = $('sp-d').value || today();
+  const tx = saveTx({ t: 'e', d, c: cat, sub: l.name, w: who, accId, a: tot, cu: 'DOP', r: 1, v: tot, aa: tot, n: `${sel.length} artículo(s) de lista de compras` });
+  sel.forEach(it => {
+    if (it.cost > 0) {
+      const ci = upsertCatalogItem(c, { itemId: it.itemId, name: it.name, brand: it.brand, unit: it.unit, qty: it.qty, cost: it.cost });
+      const uCost = round2(it.cost / (it.qty || 1));
+      ci.hist = [...(ci.hist || []), { d, qty: it.qty || 1, cost: it.cost, unitCost: uCost }].slice(-10);
+    }
+  });
+  l.status = 'done'; l.accId = accId; l.txId = tx.id; l.d = d;
+  saveCfg(c); dlg.close(); toast('Gasto registrado y precios actualizados', { kind: 'ok' }); return false;
 }

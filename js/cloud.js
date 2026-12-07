@@ -1,4 +1,4 @@
-(window.__V = window.__V || {})['cloud.js'] = '11.1.0';
+(window.__V = window.__V || {})['cloud.js'] = '11.2.0';
 /* Mis finanzas — sincronización con Firebase (Auth + Firestore).
    Solo se activa si js/config.js tiene la configuración de tu proyecto. */
 // Acepta window.FIREBASE_CONFIG = {...} o el bloque tal cual lo da Firebase: const firebaseConfig = {...};
@@ -22,7 +22,7 @@ const msg = e => ERR[e && e.code] || (e && e.message) || String(e);
 if (C.enabled) start().catch(e => { C.ready = true; C.error = 'No se pudo iniciar la nube: ' + msg(e); notify('state'); });
 
 async function start() {
-  const fb = await import('../vendor/firebase.js?v=11.1.0');
+  const fb = await import('../vendor/firebase.js?v=11.2.0');
   const app = fb.initializeApp(conf);
   let auth; try { auth = fb.initializeAuth(app, { persistence: [fb.indexedDBLocalPersistence, fb.browserLocalPersistence], popupRedirectResolver: fb.browserPopupRedirectResolver }); } catch (e) { auth = fb.getAuth(app); }
   if (fb.getRedirectResult) fb.getRedirectResult(auth).catch(e => { if (e && e.code && e.code != 'auth/no-auth-event') { C.error = msg(e); notify('state'); } });
