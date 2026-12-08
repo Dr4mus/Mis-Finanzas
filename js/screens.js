@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['screens.js'] = '11.2.0';
+(window.__V = window.__V || {})['screens.js'] = '11.3.0';
 /* Mis finanzas — pantallas. */
 let repYm = today().slice(0, 7);
 const bar = (pct, col) => `<div class="bar"><div style="width:${Math.max(0, Math.min(100, pct))}%;background:${col}"></div></div>`;
@@ -213,8 +213,9 @@ ${approx ? `<small class="hx">* Todo convertido a pesos${nw.missing.length ? ' (
   };
   const body = homeLayout().filter(c => c.on && cards[c.id]).map(c => { try { return cards[c.id](); } catch (e) { console.error(e); return `<div class="card"><p class="warnline" style="margin:0">No se pudo mostrar esta tarjeta: ${esc(e.message)}</p></div>`; } }).join('');
   const f0 = new Date(td + 'T12:00:00').toLocaleDateString('es-DO', { weekday: 'long', day: 'numeric', month: 'long' }), fecha = f0[0].toUpperCase() + f0.slice(1);
+  const inst = typeof installBannerHTML == 'function' ? installBannerHTML(true) : '';
   app.innerHTML = `<div class="top"><span class="hello"><img class="crest-sm" src="${crestSrc(true)}" alt=""><span><b>${me ? 'Hola, ' + esc(me) : 'Inicio'}</b><small>${fecha}</small></span></span><div class="tools">${syncBadge()}${eyeBtn()}</div></div>
-${body}
+${inst}${body}
 <button class="link homeedit" onclick="openHomeEdit()"><i class="icon-sliders"></i> Personalizar Inicio</button>`;
 }
 
@@ -599,7 +600,7 @@ function renderSet(app) {
   const sec = SET_SECTIONS.find(x => x[0] == setSub);
   if (!sec) {
     app.innerHTML = `${head('Ajustes', true)}<div class="card list">${SET_SECTIONS.map(([k, ic, t, d]) => `<button class="lrow" onclick="setSub='${k}';render();scrollTo(0,0)">${circ(t, ic)}<div><b>${t}</b><small>${esc(d())}</small></div><i class="icon-chevron-right mut"></i></button>`).join('')}</div>
-<div class="add" style="flex-wrap:wrap;justify-content:center"><button class="link" onclick="wz={step:0,force:true};go('welcome')"><i class="icon-sparkles"></i> Ver la bienvenida</button></div>
+<div class="add" style="flex-wrap:wrap;justify-content:center"><button class="link" onclick="wz={step:0,force:true};go('welcome')"><i class="icon-sparkles"></i> Ver la bienvenida</button>${typeof isStandalone == 'function' && !isStandalone() ? `<button class="link" onclick="triggerInstall()"><i class="icon-download"></i> Instalar app</button>` : ''}</div>
 <p class="mini" style="text-align:center">Mis finanzas${brandName() ? ' · ' + esc(brandName()) : ''} · versión ${APP_VERSION}</p>`;
     return;
   }

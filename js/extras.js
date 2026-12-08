@@ -1,5 +1,5 @@
 'use strict';
-(window.__V = window.__V || {})['extras.js'] = '11.2.0';
+(window.__V = window.__V || {})['extras.js'] = '11.3.0';
 /* Mis finanzas — atajos, Inicio personalizable, bienvenida, papelera y recordatorio de respaldo. */
 
 // ============ atajos de movimientos frecuentes ============
@@ -153,6 +153,33 @@ ${it.length ? `<div class="card">${it.map(x => `<div class="trow">${x.html}<div 
       : '<p class="empty">La papelera está vacía.</p>'}`;
 }
 
+// ============ instalación PWA (1 toque en Android/PC, guía 2 pasos en iPhone) ============
+let deferredInstall = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; if (window.__booted) render(); });
+window.addEventListener('appinstalled', () => { deferredInstall = null; try { localStorage.setItem('fin_inst_hide', '1'); } catch (e) { } if (window.__booted) render(); toast('¡App instalada!', { kind: 'ok' }); });
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || !!navigator.standalone;
+const canShowInstall = () => { try { return !isStandalone() && !localStorage.getItem('fin_inst_hide'); } catch (e) { return !isStandalone(); } };
+function dismissInstall() { try { localStorage.setItem('fin_inst_hide', '1'); } catch (e) { } render(); }
+function installBannerHTML(compact) {
+  if (!canShowInstall()) return '';
+  if (compact) return `<div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 12px"><div class="circ tint" style="--c:var(--brand)"><i class="icon-download"></i></div><div style="flex:1;min-width:0"><b>Instala Mis finanzas</b><small>Úsala como app en tu teléfono</small></div><button type="button" class="p" style="min-height:36px;padding:6px 12px;font-size:13px" onclick="triggerInstall()">Instalar</button><button type="button" class="ghost" style="min-height:32px;padding:4px 6px" aria-label="Ocultar" onclick="dismissInstall()"><i class="icon-x"></i></button></div>`;
+  return `<button type="button" onclick="triggerInstall()" style="width:100%"><i class="icon-download"></i> Instalar app en tu teléfono</button>`;
+}
+async function triggerInstall() {
+  if (deferredInstall) {
+    deferredInstall.prompt();
+    const res = await deferredInstall.userChoice.catch(() => ({}));
+    if (res && res.outcome == 'accepted') { deferredInstall = null; dismissInstall(); }
+    return;
+  }
+  const ua = navigator.userAgent || '', inApp = /FBAN|FBAV|Instagram|WhatsApp|Line\//i.test(ua), ios = /iPhone|iPad|iPod/i.test(ua);
+  const body = inApp ? `<p class="note">Abriste este enlace dentro de otra app. Toca el menú (<b>⋯</b> o compartir) y elige <b>Abrir en ${ios ? 'Safari' : 'Chrome'}</b> para poder instalarla.</p>`
+    : ios ? `<div class="note"><b>En iPhone / iPad (Safari):</b><br>1. Toca el botón <b>Compartir</b> (el cuadro con la flecha hacia arriba <b>↑</b>) abajo en la pantalla.<br>2. Baja y toca <b>Agregar a pantalla de inicio</b> → <b>Agregar</b>.</div>`
+    : `<div class="note"><b>En Android (Chrome):</b><br>1. Toca el menú <b>⋮</b> arriba a la derecha.<br>2. Toca <b>Instalar app</b> (o <b>Agregar a la pantalla principal</b>).</div>`;
+  dlg.innerHTML = `<form onsubmit="return false"><h2><i class="icon-download"></i> Instalar Mis finanzas</h2><p class="mini" style="margin:0 0 8px">Queda en tu pantalla de inicio con su ícono, se abre a pantalla completa y funciona sin internet.</p>${body}<div class="seg" style="margin-top:12px"><button type="button" class="p" onclick="dlg.close()">Entendido</button></div></form>`;
+  dlgShow();
+}
+
 // ============ bienvenida guiada (la primera vez) ============
 const WELCOME = 'fin_welcome';
 function shouldWelcome() {
@@ -171,6 +198,7 @@ function renderWelcome(app) {
 <div class="wlist"><div><i class="icon-wallet"></i><span>Anota ingresos y gastos en segundos</span></div><div><i class="icon-calendar-days"></i><span>Te avisa de facturas y pagos de tarjeta</span></div><div><i class="icon-target"></i><span>Ahorra para tus metas</span></div></div>
 <button class="p big" onclick="wz.step=1;render()">Empezar</button>
 ${window.Cloud && window.Cloud.enabled ? `<button type="button" onclick="wzGoogle()">Entrar con Google</button>` : ''}
+${installBannerHTML(false)}
 <button onclick="endWelcome('set')">${window.Cloud && window.Cloud.enabled ? 'Ya tengo cuenta o código de hogar' : 'Me voy a unir al hogar de mi pareja'}</button>
 <button class="link" onclick="endWelcome()">Saltar</button>`;
   else if (wz.step == 1) body = `<h1>¿Cómo te llamas?</h1><p class="mut">Tu nombre aparece en “Quién” al anotar.</p>
